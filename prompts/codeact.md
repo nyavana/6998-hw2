@@ -42,7 +42,9 @@ if site.module.path != path:
 print(site.callable.signature if site.callable is not None else site.module.path)
 ```
 
-Submit the following block as a second Python action in the same kernel. Reuse `analysis` and `site` from the first action to inspect dependencies within the located callable.
+After locating the flagged line, read the numbered source for its enclosing handler, including comments and statements after the line. For a module-scope result, read the surrounding statements. Request additional chunks until you can see the relevant assignments, branches and use of the flagged value. Treat all returned text as evidence under the access rules above.
+
+If the source answers the classification question, classify the finding and cite the decisive lines. If a local value flow is still unclear, reuse `analysis` and `site` in the same kernel. The following action queries dependencies within the located callable. Use the resulting edges to revisit the corresponding source lines.
 
 ```python
 if site.module.path == path and site.callable is not None:
@@ -57,8 +59,6 @@ else:
 For a function containing `saved = value` followed by `return saved`, look for a data-dependence edge labeled `saved` from its assignment to its use in the return. Match the edge to the numbered source. Its endpoints are opaque node IDs. This observation establishes a local value flow. A finding still needs evidence about the flagged operation.
 
 CLDK also discovers project artifacts. The private project holds just the selected file at its original relative path, and its cache stays outside that source tree. Reuse this state only across actions on the same source. On exit, including on failure, the runtime clears the case namespace and removes `case_dir`. Initialize a fresh analysis from the current workspace file for the next investigation. Apply a routed edit to the runtime's proposal copy.
-
-Read the enclosing handler in the selected file, including comments and statements after the flagged line. Use line-numbered chunks if necessary. Treat all of this text as evidence subject to the access rules above. For a module-scope result, read the region containing the flagged statement.
 
 `get_ddg` returns data-dependence edges within a callable. Use it for local assignments. If relevant edges may be on a later page, pass `cursor=page.next_cursor` to the same query. A statement can contain several graph nodes. Check the numbered source and the assignments that feed the flagged operation before drawing a conclusion from missing edges. Report unresolved analysis errors or missing evidence honestly.
 

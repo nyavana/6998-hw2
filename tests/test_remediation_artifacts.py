@@ -1,5 +1,7 @@
 import json
 from pathlib import Path
+import subprocess
+import sys
 import tomllib
 
 import pytest
@@ -105,6 +107,20 @@ def test_saved_run_rejects_inconsistent_trace(tmp_path, change, error):
         check_saved_run(tmp_path)
 
 
+def test_trace_preserves_unicode_line_separators_in_source(tmp_path):
+    report, events = check_artifacts(EXAMPLE)
+    result = next(e for e in events if e["kind"] == "tool_result" and e["tool"] == "read_file")
+    source = "display = 'a\u0085b\u2028c\u2029d'\n"
+    result["result"]["lines"][0]["text"] = source
+    (tmp_path / "report.json").write_text(json.dumps(report))
+    with (tmp_path / "trace.jsonl").open("w", encoding="utf-8") as trace:
+        for event in events:
+            trace.write(json.dumps(event, ensure_ascii=False) + "\n")
+
+    _, restored = check_artifacts(tmp_path)
+    assert restored == events
+
+
 def test_saved_mcp_run_stopped_before_tool_discovery(tmp_path):
     config_text = (EXAMPLE / "config.toml").read_text()
     config = tomllib.loads(config_text)
@@ -116,6 +132,24 @@ def test_saved_mcp_run_stopped_before_tool_discovery(tmp_path):
     assert run_summary(report, events)["model_by_role"] == {}
 
 
+def test_saved_run_rejects_swapped_report_with_matching_counts_and_usage(tmp_path):
+    config_text = (EXAMPLE / "config.toml").read_text()
+    config = tomllib.loads(config_text)
+    first, second = tmp_path / "a", tmp_path / "b"
+    for directory in (first, second):
+        directory.mkdir()
+        (directory / "config.toml").write_text(config_text)
+        target = {"input": str(directory), "commit": directory.name * 40}
+        artifacts = Artifacts(directory, target, config)
+        artifacts.finish("error", "could not discover tools")
+        report, events = check_saved_run(directory)
+        assert report["run_id"] == events[-1]["run_id"]
+
+    (first / "report.json").write_bytes((second / "report.json").read_bytes())
+    with pytest.raises(AssertionError, match="report and trace run IDs differ"):
+        check_saved_run(first)
+
+
 def test_summary_splits_host_selection_from_model_requests():
     report, events = check_saved_run(EXAMPLE)
     summary = run_summary(report, events)
@@ -123,3 +157,53 @@ def test_summary_splits_host_selection_from_model_requests():
     assert summary["tool_requests_by_group"] == {
         "host_control": {"set_alert": 1}, "analysis": {"locate": 1}, "text": {"read_file": 1}}
     assert summary["labels"] == {"0": 1} and summary["patches"] == {"skipped": 1}
+
+
+@pytest.mark.parametrize("via, expected", [
+    ("codeact", {"python_execution": {"python": 1}, "text": {"read_lines": 1}}),
+    ("mcp", {"other": {"python": 1, "read_lines": 1}}),
+])
+def test_summary_groups_codeact_requests_by_route(via, expected):
+    report, events = check_saved_run(EXAMPLE)
+    requests = [{"kind": "tool_request", "tool": name, "via": via}
+                for name in ("python", "read_lines")]
+    assert run_summary(report, [*requests, events[-1]])["tool_requests_by_group"] == expected
+
+
+@pytest.mark.parametrize("change, error", [
+    ("none", None), ("incomplete", "complete discovery"), ("commit", "target commit"),
+    ("exclude", "configuration differs at exclude"), ("empty", "alert count"),
+    ("confidence", "differs at confidence"), ("message", "differs at message"),
+    ("missing message", "differs at message"),
+])
+def test_discovery_comparison_against_zero_budget_run(tmp_path, change, error):
+    reference = json.loads((EXAMPLE / "report.json").read_text())
+    config_text = (EXAMPLE / "config.toml").read_text().replace("1000000", "0")
+    config_text = config_text.replace('kind = "mcp"', 'kind = "codeact"')
+    if change == "exclude":
+        scan_text = (EXAMPLE.parents[1] / "configs" / "mcp-radicale.toml").read_text().split("[model]")[0]
+        config_text = scan_text + "[model]" + config_text.split("[model]", 1)[1]
+    (tmp_path / "config.toml").write_text(config_text)
+    commit = "a" * 40 if change == "commit" else reference["target"]["commit"]
+    artifacts = Artifacts(tmp_path, {"input": "/other", "commit": commit}, tomllib.loads(config_text))
+    row, = reference["alerts"]
+    finding = {key: row[key] for key in ("alert_id", "path", "line", "test_id", "severity", "confidence", "message")}
+    if change == "confidence":
+        finding["confidence"] = "HIGH"
+    elif change == "message":
+        finding["message"] += " Changed"
+    elif change == "missing message":
+        del finding["message"]
+    artifacts.findings = [] if change == "empty" else [finding]
+    artifacts.discovery_complete = change != "incomplete"
+    artifacts.finish("budget_exhausted")
+
+    command = [sys.executable, str(EXAMPLE.parents[1] / "hw2_artifacts.py"),
+               str(EXAMPLE), "--compare-discovery", str(tmp_path), "--summary"]
+    result = subprocess.run(command, capture_output=True, text=True)
+    if error:
+        assert result.returncode != 0 and error in result.stderr
+    else:
+        assert result.returncode == 0, result.stderr
+        summary = json.loads(result.stdout)
+        assert summary["discovery_match"] is True and summary["labels"] == {"0": 1}

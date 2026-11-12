@@ -1,9 +1,13 @@
-"""Model tool discovery and per-alert source evidence for the HW2 MCP host."""
+"""Host-side tool dispatch, MCP discovery and per-alert source evidence."""
 
 import asyncio
+from inspect import isawaitable
+from io import BytesIO
 import json
 
 from jsonschema import Draft202012Validator, validators
+
+from hw2_source import ReadResult, read_source_lines
 
 
 # Match the MCP server's strict integer fields, including its rejection of 2.0.
@@ -11,6 +15,20 @@ ToolArguments = validators.extend(
     Draft202012Validator,
     type_checker=Draft202012Validator.TYPE_CHECKER.redefine("integer", lambda _, value: type(value) is int),
 )
+
+
+async def dispatch_case_action(name, args, offered, handlers):
+    """Validate a CodeAct request before invoking its registered case handler."""
+    declaration = next((tool for tool in offered if tool["name"] == name), None)
+    handler = handlers.get(name)
+    if declaration is None or handler is None:
+        return {"ok": False, "refused_by": "dispatcher", "error": "tool was not offered"}
+    if not isinstance(args, dict) or not ToolArguments(declaration["parameters"]).is_valid(args):
+        return {"ok": False, "refused_by": "dispatcher", "error": "invalid tool arguments"}
+    result = handler(**args)
+    if isawaitable(result):
+        return await result
+    return result
 
 
 async def read_scan_manifest(client, expected_scan):
@@ -55,6 +73,35 @@ def route_remediation(row, emit):
     emit("routing", alert_id, decision="skip_remediation", by="runtime")
     emit("state_change", alert_id, node="remediation", checks=checks)
     return False
+
+
+def mcp_failure(reply, fallback):
+    message = next((part.text for part in reply.content if part.type == "text"), fallback)
+    result = {"ok": False, "error": message}
+    if reply.is_error and message.startswith("refused:"):
+        result["refused_by"] = "kernel" if message == "refused: kernel: permission denied" else "server"
+    return result
+
+
+class CodeActSource:
+    """Numbered reads and citation history for one finding's pre-edit staged bytes."""
+
+    def __init__(self, path: str, staged: bytes):
+        self._path = path
+        self._staged = staged
+        self._observed = set()
+
+    def read_lines(self, start_line: int, end_line: int) -> ReadResult:
+        excerpt = read_source_lines(BytesIO(self._staged), self._path, start_line, end_line)
+        self._observed.update((self._path, row["line"]) for row in excerpt["lines"])
+        return excerpt
+
+    @property
+    def observed_line_count(self):
+        return len(self._observed)
+
+    def evidence(self, spans):
+        return validate_evidence(spans, self._observed)
 
 
 class EvidenceSession:
@@ -105,11 +152,7 @@ class EvidenceSession:
                 return {"ok": False, "refused_by": "dispatcher", "error": "no alert selected"}
             reply = await self._call_tool(name, args)
         if reply.is_error:
-            message = next((part.text for part in reply.content if part.type == "text"), "MCP tool failed")
-            result = {"ok": False, "error": message}
-            if message.startswith("refused:"):
-                result["refused_by"] = "server"
-            return result
+            return mcp_failure(reply, "MCP tool failed")
         return {"ok": True, "result": reply.structured_content}
 
     def evidence(self, spans):

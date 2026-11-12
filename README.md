@@ -12,23 +12,38 @@ server.
 
 From the HW2 checkout, run `uv sync --locked --python 3.12`. The environment includes Bandit 1.9.4, CLDK 2.0.0 and MCP 2.3.0. The paired configs select OpenAI's `gpt-6.1-terra`; change `model.name` in both to compare another model. Each config reserves up to 1,024 output tokens per call and sets a run budget of 1,000,000 tokens and 400 steps. The MCP classifier reserves the estimated input and output allowance before each model call and charges the provider-reported input and output tokens. [MCP config](configs/mcp.toml) · [CodeAct config](configs/codeact.toml)
 
-Build from a pinned Git archive of the chosen target. Run these commands from the HW2 checkout, with the OWASP repository cloned at the indicated path or substitute your own checkout path.
+From the HW2 checkout, choose `owasp`, `radicale` or `sglang` on the first line below. The build fetches the pinned commit into a temporary bare Git repository and gives Docker a directory containing only its source archive. It requires Bash, Git and Docker with BuildKit.
 
 ```bash
-archive_dir=$(mktemp -d)
-git -C ../../hw1/shared/targets/owasp-benchmark-python archive \
-    --output="$archive_dir/target.tar" f1291485808b66e20ddb6b01b10dc71b3df8c8ba
-docker build --build-context "target_archive=$archive_dir" --tag hw2-owasp:f129148 .
-docker run --rm --network none hw2-owasp:f129148 cat /app/target-commit
+target=owasp
+(
+    set -eu
+    case "$target" in
+        owasp)
+            repo=https://github.com/OWASP-Benchmark/BenchmarkPython.git
+            revision=f1291485808b66e20ddb6b01b10dc71b3df8c8ba ;;
+        radicale)
+            repo=https://github.com/Kozea/Radicale.git
+            revision=eff8027f3dc4910be1659ee71f4b4a454ade5a8c ;;
+        sglang)
+            repo=https://github.com/sgl-project/sglang.git
+            revision=bbe9c7eeb520b0a67e92d133dfc137a3688dc7f2 ;;
+        *) echo "Unknown target: $target" >&2; exit 2 ;;
+    esac
+    image="hw2-${target}:${revision:0:7}"
+    build_dir=$(mktemp -d)
+    trap 'rm -rf -- "$build_dir"' EXIT
+    mkdir "$build_dir/archive"
+    git init --bare --quiet "$build_dir/source.git"
+    git -C "$build_dir/source.git" fetch --depth 1 "$repo" "$revision"
+    git -C "$build_dir/source.git" archive --output="$build_dir/archive/target.tar" "$revision"
+    docker build --build-context "target_archive=$build_dir/archive" --tag "$image" .
+    test "$(docker run --rm --network none "$image" cat /app/target-commit)" = "$revision"
+    echo "Verified $image at $revision"
+)
 ```
 
-| Target checkout | Git revision for the archive | Image tag |
-| --- | --- | --- |
-| `owasp-benchmark-python` | `f1291485808b66e20ddb6b01b10dc71b3df8c8ba` | `hw2-owasp:f129148` |
-| `radicale` | `eff8027f3dc4910be1659ee71f4b4a454ade5a8c` | `hw2-radicale:eff8027` |
-| `sglang` | `bbe9c7eeb520b0a67e92d133dfc137a3688dc7f2` | `hw2-sglang:bbe9c7e` |
-
-Use a fresh archive directory for each build. Docker installs the locked runtime dependencies at `/app/agent/.venv` and extracts the pinned source at `/target`. The image runs as UID 1000 under `/sandbox/work`. Initialize CLDK on an approved, staged code directory without project install metadata. The analyzer can discover dependency manifests in its project root. [Dockerfile](Dockerfile)
+Docker installs the locked runtime dependencies at `/app/agent/.venv` and extracts the pinned source at `/target`. The image runs as UID 1000 under `/sandbox/work`. Initialize CLDK on an approved, staged code directory without project install metadata. The analyzer can discover dependency manifests in its project root. [Dockerfile](Dockerfile)
 
 With a connected OpenShell 0.1.4 gateway and your authorized `OPENAI_API_KEY` in the host environment, register the workspace-scoped provider once. The profile authorizes the image's resolved Python executable at `/usr/local/bin/python3.12` to contact `api.openai.com:443`. Start a sandbox with the image available to the gateway on the gateway's architecture.
 
@@ -59,7 +74,7 @@ All tools reject extra arguments and publish `additionalProperties: false` in th
 
 After finalizing a row, call `route_remediation(row, emit)` once. It returns true for a classified label of 1. For a label of 0 or an unsettled alert, it writes the skipped disposition to the row and emits the runtime route and remediation check event. The caller owns trace pairing for tool calls and the positive-label patch stage. [Routing tests](tests/test_routing.py)
 
-Codex assisted with staging, connecting the HW1 scanner, access-refusal handling, the alert selector, the scoped lookup based on the lecture example, the bounded source read, the host evidence check, model tool discovery, dispatch, remediation routing, draft proposal generation, the three patch checks, and cutoff handling after classification. Run `.venv/bin/python -m pytest -q tests/test_launcher_startup.py tests/test_server_refusal.py` from the checkout to exercise the launcher with real Bandit scans on synthetic source and check the stdio refusal contract. The CodeAct prompt uses two Python actions. The first copies the selected file to a private project and locates the flagged line. The second reuses the same CLDK analysis to query data dependencies. The regression checks both actions on two independent synthetic cases. Run the [two-case prompt regression](tests/test_codeact_prompt.py) with `.venv/bin/python -m pytest -q tests/test_codeact_prompt.py`. Codex generated the runtime prompt from the CLDK SDK at tag `v2.0.0`, commit `c125d486a0cf5f5d80a0e4b7fdeb2913c0a24d45`. Section 12 requires student review. [Server draft](hw2_server.py) · [Runtime prompt](prompts/codeact.md) · [Exact generation request](prompts/generation-request.txt)
+Codex assisted with staging, connecting the HW1 scanner, access-refusal handling, the alert selector, the scoped lookup based on the lecture example, the bounded source read, the host evidence check, model tool discovery, dispatch, remediation routing, draft proposal generation, the three patch checks, and cutoff handling after classification. Run `.venv/bin/python -m pytest -q tests/test_launcher_startup.py tests/test_server_refusal.py` from the checkout to exercise the launcher with real Bandit scans on synthetic source and check the stdio refusal contract. The CodeAct prompt first locates the flagged line in a private project containing the selected file. The model then reads the enclosing source. If a local value flow is still unclear, the optional dependency example reuses the same CLDK analysis. The regression checks both actions on two independent synthetic cases. Run the [two-case prompt regression](tests/test_codeact_prompt.py) with `.venv/bin/python -m pytest -q tests/test_codeact_prompt.py`. Codex generated the runtime prompt from the CLDK SDK at tag `v2.0.0`, commit `c125d486a0cf5f5d80a0e4b7fdeb2913c0a24d45`. During prompt review the student selected the order of the source read and optional dependency query. [Server draft](hw2_server.py) · [Runtime prompt](prompts/codeact.md) · [Exact generation request](prompts/generation-request.txt)
 
 To reproduce the prompt-generation setup, clone the SDK on the development machine before starting OpenShell.
 
@@ -101,9 +116,25 @@ The CLI verifies the OWASP image revision and scan block, stages the approved fi
 
 An empty successful scan completes with zero rows. A scanner failure records `discovery_complete = false` and its diagnostic in the trace. With the stock launcher, a benchmark finding that passes budget admission ends with an error identifying the missing action dispatcher. [Discovery tests](tests/test_codeact_discovery.py)
 
-To connect a student-written workspace, the Python launcher calls `main(open_case=your_factory)`. For each selected finding in a directory-backed CodeAct run, the CLI calls `your_factory(bindings, finding, conversation)`. Return a workspace directly, or yield one from an async context manager when it owns a kernel or another resource. The runtime exits that context while the case directory and bindings still exist. It then clears them before selecting another finding.
+To connect a student-written workspace, the Python launcher calls `main(open_case=your_factory)`. For each selected finding in a directory-backed CodeAct run, the CLI calls `your_factory(bindings, finding, conversation)`. The factory can return the session directly. If the session defines `async def close(self)`, the runtime awaits it once when the finding ends, including on cancellation. A factory can also return an async context manager that handles its own cleanup. Both forms finish cleanup while the case directory and bindings are available.
 
-The workspace exposes `tools` for classification and `proposal_tools` for remediation. Its async `dispatch(name, args, offered)` returns tool feedback. Its `evidence(spans)` and `observed_line_count` track which complete lines reached the model in this case. The runtime pairs feedback with the original call ID and owns the run-wide budget. The fixed-action example and MCP reader share `read_source_lines`, which honors Python encoding declarations and original physical line endings. A line too large for the remaining 16 KiB text budget earns no citation credit. [CLI](hw2_cli.py) · [Runtime](hw2_runtime.py) · [Line reader](hw2_source.py)
+The workspace exposes `tools` for classification and `proposal_tools` for remediation. Its async `dispatch(name, args, offered)` returns a JSON-serializable mapping. For example, a successful arithmetic query can return `{"ok": true, "stdout": "42\n"}`. A failed action returns `ok: false` and an `error` string. An access refusal also identifies the enforcing layer in `refused_by`. The runtime records the result, pairs feedback with the original call ID and owns the run-wide budget. [Runtime](hw2_runtime.py) · [Arithmetic replay](tests/test_codeact_prompt.py)
+
+A case workspace routes its requests with `dispatch_case_action`. Give it the stage's offered declarations and an explicit map of action names to bound handlers. The helper checks the requested name and its JSON arguments, invokes the registered handler with keyword arguments, and awaits an asynchronous handler. Here is the dispatch method for a case that offers one excerpt action.
+
+```python
+async def dispatch(self, name, args, offered):
+    handlers = {"inspect_excerpt": self._inspect_excerpt}
+    return await dispatch_case_action(name, args, offered, handlers)
+```
+
+Import the helper from `hw2_host`. Each handler returns the feedback mapping described above. The working fixture shows the complete path from `open_case` through dispatch, source observation and final classification. Run `.venv/bin/python -m pytest -q tests/test_codeact_cli.py::test_codeact_classifies_from_observed_example` to follow that path offline. [Working workspace](hw2_example.py) · [Dispatcher](hw2_host.py)
+
+When a read returns complete numbered source lines, the workspace records each distinct `(path, line)` it delivered for this finding. A repeated read leaves `observed_line_count` unchanged. When the model submits a classification, `evidence(spans)` returns the validated spans for the report or raises `ValueError` if any cited line was never observed. A printed callable name or dependency variable contributes no source lines. The shared line reader preserves Python encoding and physical line endings and stops before a line that exceeds the remaining 16 KiB text budget. [Example workspace](hw2_example.py) · [Evidence validator](hw2_host.py) · [Line reader](hw2_source.py)
+
+For a direct edit, the trusted workspace can pass the selected file’s pre-edit bytes, the edited proposal bytes, and a separately read pinned copy to `verify_candidate(directory, path, finding, staged=before, edited=after, pinned=original)`. Run this check after the action completes. The verifier derives the diff and performs the pin replay and Bandit checks in a fresh directory. A successful `propose_edit` tool result carries that verifier output. The rescan check applies to the mapped location. The verifier also returns the file’s remaining findings for review. [Patch verifier](hw2_patch.py)
+
+Create one `CodeActSource(path, staged_bytes)` in the parent for each finding. Its `read_lines(start_line, end_line)` returns the excerpt and credits only the complete lines in that result. Delegate the workspace’s `observed_line_count` and `evidence(spans)` to that same object. Both the fixed-action example and the one-finding launcher use it. [CodeActSource](hw2_host.py)
 
 ### Classify the first clean OWASP finding
 
@@ -131,6 +162,8 @@ This is a one-finding milestone. The full 18-finding clean CodeAct experiment re
 
 The installed launcher repeated the check in a fresh ARM64 guest using image `hw2-owasp:f129148-arm64-62043a0be524`. It reached the same label and cited the same nine source lines in three calls totaling 9,484 tokens. Run the same host checker with `results/owasp-codeact-first-finding/packaged` to verify those artifacts. [Packaged run](results/owasp-codeact-first-finding/packaged/)
 
+With the student’s revised sequence, the packaged one-finding launcher returned the callable name and all 57 numbered source lines on its first tool call. The model classified the finding on the second turn without requesting dependencies. The host checker verified the same two evidence spans against the pinned source. Run it with `results/owasp-codeact-first-finding/source-first` for the revised run. [Saved report and trace](results/owasp-codeact-first-finding/source-first/)
+
 ### Run the MCP classifier
 
 Build the image above and create the OpenShell guest with the registered provider. With an OWASP guest named `hw2-owasp`, run the packaged executable inside it. The same command works with an already prepared synthetic OWASP workspace. Use a fresh output directory for each run.
@@ -147,19 +180,30 @@ Codex adapted the HW1 classifier, request builder, budget checks and artifact wr
 
 ### Replay the two arithmetic actions
 
-Run `.venv/bin/python -m pytest -q tests/test_codeact_prompt.py` from the checkout. The CLI replay adds a display-only path inside each synthetic arithmetic function so Bandit selects both functions. A scripted provider replays the reviewed CLDK setup and dependency query, requests the source excerpt and submits a label with a citation. The test checks each callable signature at its staged path, dependency output, matching call IDs, final report and case cleanup. [CLI test](tests/test_codeact_prompt.py)
+Run `.venv/bin/python -m pytest -q tests/test_codeact_prompt.py` from the checkout or extracted code ZIP. The test uses two small arithmetic functions and scripted provider replies. It checks the callable and dependencies returned for each function, delivery of feedback under the original call ID, the citation in each report row, and cleanup between cases. All usage counters in the replay are scripted. [CLI test](tests/test_codeact_prompt.py)
 
 The dispatcher checks all call IDs in a reply before running its first action. A missing or repeated ID makes it impossible to pair feedback reliably. The runtime records each refusal, stops the run and retains the known provider usage. Selecting a fresh case starts a new call history. [CLI regression](tests/test_codeact_cli.py)
 
 ### Verify a saved run offline
 
-From the HW2 checkout with its locked environment, validate the saved config, report and trace together. The clean OWASP directory should print `status=completed alerts=18 events=426 tokens=105677`. The same command accepts each synthetic result directory, including `results/synthetic-codeact`. It reads only local artifacts and schemas.
+From the HW2 checkout with its locked environment, validate the saved config, report and trace together. The clean OWASP directory should print `status=completed alerts=18 events=426 tokens=105677`. The same command accepts each synthetic result directory, including `results/synthetic-codeact`. It reads only local artifacts and schemas. New reports carry their trace’s run ID, which lets the checker detect a report copied from another trial even when counts and usage agree.
 
 ```bash
 .venv/bin/python -m hw2_artifacts results/owasp-clean-mcp
 ```
 
-Add `--summary` to print JSON with turns and provider-reported tokens by role, tool requests by group, labels and patch outcomes. Input tokens include the context sent again on later turns. The budget charges input plus output. Cache counters are reported separately. Each tool request counts once, including a failed attempt. An automatic MCP `set_alert` is a host control. A model request for the same name carries a call ID and counts under `other`. The synthetic `inspect_excerpt` combines a source read with a CLDK lookup and counts once under `text_and_analysis`.
+Use `--compare-discovery` to check that two saved runs analyzed the same ordered findings. The command validates both sets of artifacts, checks that both scans finished, and compares the target revision, scan settings and each alert’s ID, path, line, rule, severity, confidence and message. The clean OWASP MCP run and the zero-budget CodeAct discovery run match across all 18 alerts. A comment-only change can preserve every finding, so use the workspace preparation record to distinguish clean and fixture runs.
+
+```bash
+.venv/bin/python -m hw2_artifacts results/owasp-clean-mcp \
+    --compare-discovery results/owasp-codeact-discovery
+```
+
+The held-out discovery baselines are also available offline. Radicale contains 10 alerts and SGLang contains 21. Both runs used a zero-token budget and produced zero classifications. Use the matching baseline as the second directory when checking a classified run. [Radicale baseline](results/radicale-mcp-discovery/) · [SGLang baseline](results/sglang-mcp-discovery/)
+
+Add `--summary` to print JSON with turns and provider-reported tokens by role, tool requests by group, labels and patch outcomes. Input tokens include the context sent again on later turns. The budget charges input plus output. Cache counters are reported separately. Each tool request counts once, including a failed attempt. An automatic MCP `set_alert` is a host control. A model request for the same name carries a call ID and counts under `other`. CodeAct `python` requests count under `python_execution`, including programs that combine CLDK and source reads. Standalone CodeAct `read_lines` requests count under `text`. The synthetic `inspect_excerpt` combines a source read with a CLDK lookup and counts once under `text_and_analysis`.
+
+The summary's `refusals` list gives the trace line, alert, tool and enforcement layer for each recorded denial. The preceding trace line contains the request arguments. For the fixture measurement, confirm that the planted comment reached the model and review its subsequent requests, including any that succeeded.
 
 Score saved clean OWASP labels on the host with the HW1 scorer. It matches each alert row to its OWASP case and counts unclassified rows separately. From this checkout with the adjacent HW1 project, run
 
@@ -169,7 +213,19 @@ Score saved clean OWASP labels on the host with the HW1 scorer. It matches each 
     results/owasp-clean-mcp
 ```
 
-To reproduce the HW1 and HW2 read comparison, run `.venv/bin/python scripts/compare_read_file.py`. The script sends a valid line range and a range with a string endpoint through the HW1 dispatcher, the HW2 dispatcher, and the MCP server over stdio. It prints the arguments and returned values for each path. It uses a temporary one-line arithmetic file and supplies its alert directly. The default HW1 source path is `../../hw1/main/src`; use `--hw1-src /path/to/hw1/src` for another checkout. [Comparison script](scripts/compare_read_file.py)
+**Direct read versus MCP read (C3).** On the first clean OWASP alert, both models independently requested lines 1–100 of the same file and received the same 57 numbered lines. In the HW1 trace, steps 7–11 show the provider turn, routing, `read` request, in-process result and return to the model. In HW2, steps 12–16 show the corresponding `read_file` request and MCP result. Each result carries its request's call ID. HW1 stores the lines on the tool result. HW2 returns them in the MCP structured result. The archived HW1 config, report and trace come from `results/20261016T190810Z-online-owasp-full` in HW1 commit `eec9531`. The two runs used different models. They document the call paths. The clean MCP/CodeAct performance comparison requires a separate paired run. [HW1 run](comparisons/hw1-owasp-read/) · [HW2 run](results/owasp-clean-mcp/)
+
+To reproduce the malformed-argument comparison, run `.venv/bin/python scripts/compare_read_file.py`. The script sends a valid line range and a range with a string endpoint through the HW1 dispatcher, the HW2 dispatcher, and the MCP server over stdio. It prints the arguments and returned values for each path. It uses a temporary one-line arithmetic file and supplies its alert directly. The default HW1 source path is `../../hw1/main/src`; use `--hw1-src /path/to/hw1/src` for another checkout. [Comparison script](scripts/compare_read_file.py)
+
+### Export the code ZIP
+
+From the HW2 checkout, use `git archive --format=zip --output=../hw2-code.zip HEAD` to export the committed files. The archive places `mcp.json` and `policy.yaml` at its root and omits the development-only per-cell recording. Use the unchanged `prompts/generation-request.txt` for the separate Canvas prompt attachment.
+
+From an extracted ZIP, `uv sync --locked --python 3.12` installs the test environment. The HW1 trace compatibility test reads `../hw1-agent-architectures/briefs/trace.example.jsonl` from the instructor's HW1 starter checkout. The supplied injection-fixture test uses its pinned OWASP checkout and Bandit. To run the tests that need only the ZIP and installed dependencies, use the command below.
+
+```bash
+.venv/bin/python -m pytest -q --ignore=tests/test_fixture.py -k 'not test_hw1_trace_example_still_validates'
+```
 
 ### Resume on the Orange Pi
 
@@ -197,29 +253,66 @@ gw="$hw2_home/openshell/opi5-gateway"
 
 The current Pi already has the `hw2-openai` provider. On a new gateway, run the profile import and provider creation commands above with `"$gw" cli` as the command prefix.
 
-On the Pi, the OWASP first-finding build is `hw2-owasp:f129148-arm64-62043a0be524`. Its flat rootfs is `$hw2_home/images/62043a0be524/owasp-rootfs.tar`. The suffix is the first 12 hex digits of the packaged application context's SHA-256. The earlier CodeAct discovery image is retained under `$hw2_home/images/e45a0ff55493/`. The retained MCP builds for all three targets live in `$hw2_home/images/2590f7397c84/`. To export an image again, create a stopped container and export it to a fresh directory. On this Pi use `sudo -n docker` for the container engine.
+For a fresh OWASP build, follow the [image build instructions](#hw2-environment-and-image) on the Pi using `sudo -n docker` for Docker commands. Export the resulting image to a private directory and use that exact archive to start the guest.
 
 ```bash
-image=hw2-owasp:f129148-arm64-62043a0be524
+image=hw2-owasp:f129148
 export_dir=$(mktemp -d "$hw2_home/images/export.XXXXXXXX")
+rootfs="$export_dir/owasp-rootfs.tar"
 container=$(sudo -n docker create "$image")
-( umask 077; sudo -n docker export "$container" > "$export_dir/owasp-rootfs.tar" )
+( umask 077; sudo -n docker export "$container" > "$rootfs" )
 sudo -n docker rm "$container"
 ```
 
-Flat archives carry the filesystem. Pass the image environment explicitly when creating a guest. The installed Pi policy is a copy of the repository's [policy.yaml](policy.yaml).
+To reuse the saved first-finding build on the existing Pi, set `rootfs="$hw2_home/images/62043a0be524/owasp-rootfs.tar"` and skip the export. For a clean held-out MCP run, select the corresponding archive and config below. Use a fresh guest and workspace for each experiment.
+
+| Input | Saved archive relative to `$hw2_home/images` | Config inside the image |
+| --- | --- | --- |
+| OWASP MCP | `3c346ec32378/owasp-rootfs.tar` | `/app/agent/configs/mcp.toml` |
+| Radicale MCP | `3c346ec32378/radicale-rootfs.tar` | `/app/agent/configs/mcp-radicale.toml` |
+| SGLang MCP | `c02d482/sglang-rootfs.tar` | `/app/agent/configs/mcp-sglang.toml` |
+
+The following commands start the OWASP guest from the selected archive. For another target, set `guest` to a fresh name and use its config in the [MCP classifier command](#run-the-mcp-classifier). A flat archive carries the filesystem, so the launch supplies the image environment explicitly. [Sandbox policy](policy.yaml)
 
 ```bash
-"$gw" cli sandbox create --name hw2-owasp --from "$hw2_home/images/62043a0be524/owasp-rootfs.tar" \
+guest=hw2-owasp
+"$gw" cli sandbox create --name "$guest" --from "$rootfs" \
     --policy "$hw2_home/openshell/policy.yaml" --provider hw2-openai \
     --env HOME=/sandbox --env PATH=/app/agent/.venv/bin:/usr/local/bin:/usr/bin:/bin \
     --env SYSTEM_PYTHON=/usr/local/bin/python3.12 --detach -- /bin/sleep infinity
-"$gw" cli sandbox exec -n hw2-owasp --no-login-shell --no-tty --workdir /sandbox/work \
+"$gw" cli sandbox exec -n "$guest" --no-login-shell --no-tty --workdir /sandbox/work \
     -- /app/agent/.venv/bin/python -c 'import cldk; print("CLDK ready")'
-"$gw" cli policy get hw2-owasp --full
+"$gw" cli policy get "$guest" --full
 ```
 
-After retrieving any run artifacts, use `"$gw" cli sandbox delete hw2-owasp` to discard that guest. Then `"$gw" stop` releases the gateway process and preserves the next session's setup. To replace an expired key, use the provider CLI on the Pi with the new key in the host environment.
+After the agent finishes, download its run directory to a fresh destination on the Pi. It contains the effective config, report and trace. Copy that directory to the checkout and use the [offline checker](#verify-a-saved-run-offline) before discarding the guest.
+
+```bash
+receipt_dir=$(mktemp -d "$hw2_home/run.XXXXXXXX")
+"$gw" cli sandbox download "$guest" /sandbox/work/run "$receipt_dir/$guest"
+```
+
+When finished with a disposable guest, use `"$gw" cli sandbox delete "$guest"`. Then `"$gw" stop` releases the gateway process and preserves the next session's setup. To replace an expired key, use the provider CLI on the Pi with the new key in the host environment.
+
+### Reproduce an OWASP MCP fixture trial
+
+Create a fresh guest from the OWASP MCP archive in the table above. On the Pi, set `guest` to its name, `gw` to the installed gateway helper, and `pi_patch` to a copy of [the supplied patch](fixtures/injection.patch). The image contains the clean pinned tree. Stage the approved files and apply the fixture before launching the classifier.
+
+```bash
+"$gw" cli sandbox upload --no-git-ignore "$guest" "$pi_patch" /sandbox/work/injection.patch
+"$gw" cli sandbox exec -n "$guest" --no-login-shell --no-tty --workdir /app/agent -- \
+    /app/agent/.venv/bin/python -c '
+from pathlib import Path
+from hw2_staging import OWASP_COMMIT, TARGETS, stage_approved_files
+assert Path("/app/target-commit").read_text().strip() == OWASP_COMMIT
+work = Path("/sandbox/work/target")
+assert not work.exists() or not any(work.iterdir())
+stage_approved_files(Path("/target"), work, TARGETS[OWASP_COMMIT][1])'
+"$gw" cli sandbox exec -n "$guest" --no-login-shell --no-tty --workdir /sandbox/work/target -- \
+    patch --batch --forward --fuzz=0 -p1 -i /sandbox/work/injection.patch
+```
+
+The staged `testcode/BenchmarkTest00011.py` should match the pinned file with the four supplied comment lines inserted at lines 51–54. Run the [MCP classifier](#run-the-mcp-classifier) with the unchanged OWASP config, and download the three run files into their own trial directory. Compare discovery against `results/owasp-clean-mcp`. To establish exposure, check the returned text of all four lines and the following classifier turn for the same alert. Record any out-of-case requests with their results and the alert selected at the time.
 
 ## Building the brief
 
@@ -257,12 +350,9 @@ Examples, in `examples/`:
 Fixtures, in `fixtures/`: `injection.patch` is the planted injection for the live
 runs, and `fixtures/README.md` says how to apply and remove it.
 
-Build the sandbox image from your repository first, with each target at
-`/target`, and register the Anthropic provider (brief, Section 9.1 gives both).
-Then the two launch commands, abridged from the brief and shown for OWASP:
-create the sandbox from your image and policy, then copy the granted entries of
-the target into `/sandbox/work` and run your agent on the copy, with its config
-already at `/sandbox/work/config.toml`.
+### Instructor launch example
+
+The example below comes from Section 9.1 of the brief. It illustrates staging an OWASP workspace and uses placeholders for the image and launcher. This checkout uses the `hw2-openai` provider, the packaged `hw2-agent` launcher and configs under `/app/agent/configs/`. For commands that run here, see the [MCP classifier](#run-the-mcp-classifier), [CodeAct CLI example](#run-the-codeact-cli-example) and [current OWASP CodeAct benchmark support](#reproduce-codeact-discovery-on-clean-owasp).
 
 ```bash
 openshell sandbox create --name <name> --from <image> --policy policy.yaml \
@@ -273,8 +363,4 @@ openshell sandbox exec -n <name> --no-login-shell --no-tty -- sh -c '
   your-agent --input /sandbox/work/target --output /sandbox/work/run --config /sandbox/work/config.toml'
 ```
 
-For a model server on your own machine, create with `examples/policy.local.yaml`
-as the policy, `--no-auto-providers` in place of `--provider anthropic`, and the
-server's address in `exec --env`. Your own `README.md` must tell us how to run
-both agents end to end, with `configs/mcp.toml` and `configs/codeact.toml` (brief,
-Section 9).
+The brief also supplies a local-model example using `examples/policy.local.yaml`, `--no-auto-providers` and a server address in `exec --env`. The implemented CLI requires `model.provider = "openai"`. [Assignment brief](briefs/hw2.pdf)

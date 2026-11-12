@@ -9,12 +9,33 @@ import pytest
 
 import hw2_cli
 from hw2_artifacts import check_saved_run
+from hw2_host import dispatch_case_action
 from hw2_staging import OWASP_COMMIT
 
 
 CONFIG = Path(__file__).resolve().parents[1] / "configs/codeact.toml"
 CASE = "testcode/BenchmarkTest00011.py"
 SOURCE = 'first = "/tmp/example-first"\nsecond = "/tmp/example-second"\n'
+
+
+def test_case_dispatch_invokes_only_registered_and_offered_actions():
+    from unittest.mock import AsyncMock
+
+    handler = AsyncMock(return_value={"ok": True, "result": 5})
+    handlers = {"add_one": handler}
+    offered = [{"name": "add_one", "parameters": {"type": "object", "properties": {"value": {"type": "integer"}},
+                "required": ["value"], "additionalProperties": False}}]
+
+    async def check():
+        for args, declarations, registered in [({"value": 4}, [], handlers), ({"value": 4}, offered, {}),
+                                              ({"value": "4"}, offered, handlers), ([], offered, handlers)]:
+            result = await dispatch_case_action("add_one", args, declarations, registered)
+            assert result["refused_by"] == "dispatcher" and result["ok"] is False
+        handler.assert_not_called()
+        assert await dispatch_case_action("add_one", {"value": 4}, offered, handlers) == {"ok": True, "result": 5}
+        handler.assert_awaited_once_with(value=4)
+
+    asyncio.run(check())
 
 
 @pytest.fixture
@@ -107,6 +128,74 @@ def test_funded_findings_report_unavailable_dispatcher(benchmark, tmp_path):
     assert all(r["status"] == "error" and "benchmark action dispatcher" in r["rationale"].lower()
                for r in report["alerts"])
     assert all(e["kind"] not in {"model_call", "tool_request", "tool_result"} for e in events)
+
+
+def test_case_factory_cannot_rewrite_scanner_records(benchmark, tmp_path):
+    _, workspace, _ = benchmark
+    output = tmp_path / "output"
+    opened = []
+
+    def open_case(bindings, finding, conversation):
+        opened.append(finding["alert_id"])
+        finding.update(alert_id="alert-000002", path="factory-local.py", local_note=True)
+        return None
+
+    provider = Mock(side_effect=AssertionError("unexpected provider call"))
+    code = hw2_cli.main(["--input", str(workspace), "--output", str(output), "--config", str(CONFIG)],
+                        provider=provider, open_case=open_case)
+    assert code == 1 and opened == ["alert-000001"]
+    provider.assert_not_called()
+    report, _ = check_saved_run(output)
+    assert [(row["alert_id"], row["path"], row["line"]) for row in report["alerts"]] == [
+        ("alert-000001", CASE, 1), ("alert-000002", CASE, 2)
+    ]
+
+
+@pytest.mark.parametrize("managed", [False, True], ids=["direct-session", "context-manager"])
+def test_cancelled_dispatch_pairs_batch_and_closes_case(benchmark, tmp_path, managed):
+    _, workspace, _ = benchmark
+    scratch = []
+    executed = []
+    closed = []
+
+    async def dispatch(name, args, offered):
+        executed.append(name)
+        asyncio.current_task().cancel()
+        await asyncio.sleep(0)
+
+    @asynccontextmanager
+    async def manage(session):
+        try:
+            yield session
+        finally:
+            await session.close()
+
+    def open_case(bindings, finding, conversation):
+        scratch.append(bindings["case_dir"])
+
+        async def close():
+            assert bindings["case_dir"].is_dir()
+            closed.append(finding["alert_id"])
+
+        session = SimpleNamespace(tools=[], proposal_tools=[], observed_line_count=0,
+                                  dispatch=dispatch, close=close)
+        return manage(session) if managed else session
+
+    calls = [{"type": "function_call", "name": "inert", "call_id": call_id, "arguments": "{}"}
+             for call_id in ("first", "second")]
+    provider = Mock(return_value={"status": "completed", "output": calls,
+                                  "usage": {"input_tokens": 5, "output_tokens": 3}})
+    output = tmp_path / "output"
+    code = hw2_cli.main(["--input", str(workspace), "--output", str(output), "--config", str(CONFIG)],
+                        provider=provider, open_case=open_case)
+    assert code == 1 and executed == ["inert"] and not scratch[0].exists()
+    assert closed == ["alert-000001"]
+    report, events = check_saved_run(output)
+    assert report["terminal_status"] == "error" and report["accounting_complete"]
+    assert report["budget"]["used_tokens"] == 8 and len(report["alerts"]) == 2
+    results = [event for event in events if event["kind"] == "tool_result"]
+    assert [(event["call_id"], event["ok"]) for event in results] == [("first", False), ("second", False)]
+    assert "CancelledError" in results[0]["error"] and "cancelled" in results[1]["error"]
 
 
 @pytest.mark.parametrize("exit_mode", ["cutoff", "provider-error", "suppressed-error"])

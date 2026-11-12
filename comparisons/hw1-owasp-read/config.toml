@@ -1,0 +1,15 @@
+[scan]
+paths = ["testcode/BenchmarkTest000*.py"]
+exclude = []
+min_severity = "MEDIUM"
+bandit_version = "1.9.4"
+
+[model]
+provider = "openai"
+name = "gpt-6-luna"
+reasoning_effort = "none"
+
+[budget]
+max_tokens = 1000000
+output_allowance = 1024
+max_steps = 200

@@ -9,7 +9,7 @@ from zipfile import ZipFile
 
 import pytest
 
-from hw2_artifacts import check_saved_run
+from hw2_artifacts import check_saved_run, run_summary
 from hw2_cli import main
 from hw2_example import ExampleWorkspace
 from hw2_runtime import run_codeact
@@ -164,6 +164,10 @@ def test_note_proposal_and_independent_replay(run_cli, tmp_path, disposition):
         for kind in ("tool_request", "tool_result")
     ]
     assert not tool_events[1]["ok"] and tool_events[1]["refused_by"] == "dispatcher"
+    assert run_summary(report, events)["refusals"] == [{
+        "step": tool_events[1]["step"], "alert_id": row["alert_id"],
+        "tool": "propose_edit", "refused_by": "dispatcher",
+    }]
     assert tool_events[-2]["args"] == proposal and tool_events[-1]["ok"]
     route, = [event for event in events if event.get("decision") == "remediate"]
     assert tool_events[3]["step"] < route["step"] < tool_events[4]["step"]
@@ -221,6 +225,38 @@ def test_note_proposal_error_reaches_next_turn_and_allows_retry(run_cli):
     assert report["budget"]["used_tokens"] == 80
 
 
+@pytest.mark.parametrize("proposal", [
+    {}, None,
+    {"applies": 1, "touches_flagged_line": True, "clean_rescan": True, "diff": "sample", "diff_encoding": "utf-8"},
+    {"applies": True, "touches_flagged_line": True, "clean_rescan": True, "diff": "  ", "diff_encoding": "utf-8"},
+    {"applies": True, "touches_flagged_line": True, "clean_rescan": True, "diff": "sample", "diff_encoding": "hex"},
+    {"applies": True, "touches_flagged_line": True, "clean_rescan": True, "diff": "sample", "diff_encoding": "utf-8"},
+    {"applies": True, "touches_flagged_line": True, "clean_rescan": True,
+     "diff": "--- a/demo.py\n+++ b/demo.py\n@@ -1 +1 @@\n-old\n+λ\n", "diff_encoding": "latin-1"},
+], ids=["missing-fields", "null", "non-boolean-check", "empty-diff", "invalid-encoding", "plain-text", "unencodable"])
+def test_malformed_verifier_success_records_failed_proposal(run_cli, monkeypatch, proposal):
+    dispatch = ExampleWorkspace.dispatch
+
+    async def malformed_proposal(self, name, args, offered):
+        if name == "propose_edit":
+            return {"ok": True, "result": proposal}
+        return await dispatch(self, name, args, offered)
+
+    monkeypatch.setattr(ExampleWorkspace, "dispatch", malformed_proposal)
+    provider = Mock(side_effect=[
+        tool_call("inspect_excerpt", "read"), classification(1, "Uses a predictable temporary path."),
+        tool_call("propose_edit", "patch", old="before", new="after"),
+    ])
+    code, output = run_cli(provider, archive=NOTE_ARCHIVE)
+    report, events = check_saved_run(output)
+    assert code == 1 and report["terminal_status"] == "error"
+    row, = report["alerts"]
+    assert row["label"] == 1 and row["remediation"]["status"] == "skipped"
+    request, result = [event for event in events if event.get("call_id") == "patch"]
+    assert request["kind"] == "tool_request" and result["kind"] == "tool_result"
+    assert result["ok"] is False and "invalid tool feedback" in result["error"]
+
+
 def test_codeact_zero_budget_records_finding_without_provider(run_cli, tmp_path):
     config = tmp_path / "zero.toml"
     config.write_text(CONFIG.read_text().replace("max_tokens = 1000000", "max_tokens = 0"))
@@ -273,6 +309,32 @@ def test_ambiguous_tool_feedback_stops_before_dispatch(run_cli, monkeypatch, ide
     assert all(not e["ok"] and e["refused_by"] == "dispatcher" for e in results[-2:])
     assert len(results) == len(executed) + 2
     assert report["alerts"][0]["label"] is None
+
+
+@pytest.mark.parametrize("feedback", [
+    "raw stdout", {"stdout": "missing ok"}, {"ok": False}, {"ok": True, "result": object()},
+    {"ok": True, "step": 99}, {"ok": True, "stdout": "\ud800"},
+], ids=["raw-text", "missing-ok", "missing-error", "non-json", "reserved-field", "invalid-unicode"])
+def test_invalid_workspace_feedback_preserves_trace_pairs(run_cli, monkeypatch, feedback):
+    executed = []
+
+    async def dispatch(self, name, args, offered):
+        executed.append(name)
+        return feedback
+
+    monkeypatch.setattr(ExampleWorkspace, "dispatch", dispatch)
+    reply = tool_call("inspect_excerpt", "first")
+    reply["output"].extend(tool_call("inspect_dependencies", "second")["output"])
+    provider = Mock(return_value=reply)
+    code, output = run_cli(provider)
+    report, events = check_saved_run(output)
+    assert code == 1 and report["terminal_status"] == "error"
+    assert report["alerts"][0]["status"] == "error" and report["budget"]["used_tokens"] == 20
+    assert executed == ["inspect_excerpt"] and provider.call_count == 1
+    results = [event for event in events if event["kind"] == "tool_result"]
+    assert [(event["call_id"], event["ok"]) for event in results] == [("first", False), ("second", False)]
+    assert "invalid tool feedback" in results[0]["error"]
+    assert "cancelled" in results[1]["error"]
 
 
 def test_codeact_series_resets_evidence_and_carries_model_steps(tmp_path, monkeypatch):

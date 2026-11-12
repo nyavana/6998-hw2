@@ -4,12 +4,13 @@ import sys
 
 from mcp import Client, StdioServerParameters
 
-from hw2_host import discover_model_tools
+from hw2_host import EvidenceSession, discover_model_tools
 
 
 def test_selection_and_access_refusal_over_stdio():
     # Register a synthetic tool in a separate process to exercise the SDK's wire format.
     program = """
+import errno
 from hw2_server import AccessRefused, AnalysisServer
 
 scans = 0
@@ -34,6 +35,8 @@ def scan_count() -> int:
 
 @server.tool()
 def checked_value(value: int) -> int:
+    if value in (30, 31):
+        raise PermissionError(errno.EACCES if value == 30 else errno.EPERM, "synthetic OS denial")
     if value < 0:
         raise AccessRefused("negative value")
     return 4 // value
@@ -88,6 +91,12 @@ server.run()
             refused = await client.call_tool("checked_value", {"value": -1})
             assert refused.is_error
             assert refused.content[0].text == "refused: negative value"
+            session = EvidenceSession(client)
+            await session.set_alert("alert-000001")
+            offered = await discover_model_tools(client)
+            for value in (30, 31):
+                result = await session.dispatch("checked_value", {"value": value}, offered)
+                assert result == {"ok": False, "error": "refused: kernel: permission denied", "refused_by": "kernel"}
             valid = await client.call_tool("checked_value", {"value": 2})
             assert not valid.is_error
             assert valid.structured_content == {"result": 2}

@@ -84,7 +84,7 @@ class Artifacts:
                 checks = dict(applies=None, touches_flagged_line=None, clean_rescan=None)
                 row["remediation"] = {"status": "skipped", "diff": "", "checks": checks, "reason": skip_reason}
                 self.emit("state_change", alert_id, node="remediation", checks=checks, error=skip_reason)
-        report = {"target": self.target,
+        report = {"run_id": self.run_id, "target": self.target,
                   "scan": dict(bandit_version=self.config["scan"]["bandit_version"],
                                min_severity="MEDIUM", alert_count=len(self.findings)),
                   "budget": dict(max_tokens=self.config["budget"]["max_tokens"],
@@ -107,13 +107,16 @@ def check_artifacts(directory):
         raise RuntimeError("artifact checks require Python assertions to be enabled")
     directory = Path(directory)
     report = strict_loads((directory / "report.json").read_text())
-    events = [strict_loads(line) for line in (directory / "trace.jsonl").read_text().splitlines()]
+    with (directory / "trace.jsonl").open(encoding="utf-8") as trace:
+        events = [strict_loads(line) for line in trace]
     validate(report, "report.schema.json")
     for event in events:
         validate(event, "trace.schema.json")
     assert [e["step"] for e in events] == list(range(1, len(events) + 1))
     assert [i for i, e in enumerate(events) if e["kind"] == "terminal"] == [len(events) - 1]
     assert len({e["run_id"] for e in events}) == 1, "trace contains multiple run IDs"
+    if "run_id" in report:
+        assert report["run_id"] == events[-1]["run_id"], "report and trace run IDs differ"
     discovery = [e["step"] for e in events if e["kind"] == "discovery"]
     assert len(discovery) <= 1, "duplicate MCP discovery"
     totals = {"input": 0, "output": 0}
@@ -173,8 +176,7 @@ def check_artifacts(directory):
     return report, events
 
 
-def check_saved_run(directory):
-    """Check a run's saved config together with its report and trace."""
+def _read_checked_run(directory):
     directory = Path(directory)
     with (directory / "config.toml").open("rb") as source:
         config = tomllib.load(source)
@@ -193,16 +195,46 @@ def check_saved_run(directory):
             assert event.get("via") == kind, "trace tool route differs from config"
     if kind == "mcp" and events[-1]["status"] == "completed":
         assert any(e["kind"] == "discovery" for e in events), "completed MCP run lacks discovery"
+    return config, report, events
+
+
+def check_saved_run(directory):
+    """Check a run's saved config together with its report and trace."""
+    _, report, events = _read_checked_run(directory)
     return report, events
+
+
+def compare_discovery(config, report, other_directory):
+    """Compare scanner inputs and ordered findings with another validated run."""
+    other_config, other, _ = _read_checked_run(other_directory)
+    for name, saved in (("primary run", report), (str(other_directory), other)):
+        if saved.get("discovery_complete") is not True:
+            raise ValueError(f"{name} lacks a complete discovery")
+    if report["target"]["commit"] != other["target"]["commit"]:
+        raise ValueError("target commit differs")
+    scan, other_scan = config["scan"], other_config["scan"]
+    for key in sorted(scan.keys() | other_scan.keys()):
+        if key not in scan or key not in other_scan or scan[key] != other_scan[key]:
+            raise ValueError(f"scan configuration differs at {key}")
+    rows, other_rows = report["alerts"], other["alerts"]
+    if len(rows) != len(other_rows):
+        raise ValueError(f"alert count differs ({len(rows)} vs {len(other_rows)})")
+    fields = ("alert_id", "path", "line", "test_id", "severity", "confidence", "message")
+    for index, (row, other_row) in enumerate(zip(rows, other_rows), 1):
+        for field in fields:
+            if (field in row) != (field in other_row) or row.get(field) != other_row.get(field):
+                raise ValueError(f"alert {index} ({row['alert_id']}) differs at {field}")
 
 
 def run_summary(report, events):
     """Summarize a checked run using provider usage and dispatched requests."""
     roles = {}
     tools = {}
+    refusals = []
     groups = {"locate": "analysis", "inspect_dependencies": "analysis",
               "read_file": "text", "inspect_excerpt": "text_and_analysis",
               "propose_edit": "write_and_rescan", "rescan": "write_and_rescan"}
+    codeact_groups = {**groups, "python": "python_execution", "read_lines": "text"}
     for event in events:
         if event["kind"] == "model_call":
             role = roles.setdefault(event["role"], {"turns": 0, "input_tokens": 0, "output_tokens": 0})
@@ -214,14 +246,18 @@ def run_summary(report, events):
             if name == "set_alert" and event["via"] == "mcp" and "call_id" not in event:
                 group = "host_control"
             else:
-                group = groups.get(name, "other")
+                tool_groups = codeact_groups if event.get("via") == "codeact" else groups
+                group = tool_groups.get(name, "other")
             tools.setdefault(group, Counter())[name] += 1
+        elif event["kind"] == "tool_result" and not event["ok"] and "refused_by" in event:
+            refusals.append({key: event[key] for key in ("step", "alert_id", "tool", "refused_by")})
     rows = report["alerts"]
     return {
         "target": report["target"], "terminal_status": events[-1]["status"],
         "accounting_complete": report.get("accounting_complete"),
         "alerts": len(rows), "model_by_role": roles, "usage": events[-1]["usage_total"],
         "charged_tokens": report["budget"]["used_tokens"], "tool_requests_by_group": tools,
+        "refusals": refusals,
         "labels": Counter("unclassified" if r["label"] is None else str(r["label"]) for r in rows),
         "patches": Counter(r["remediation"]["status"] for r in rows),
     }
@@ -231,10 +267,20 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Validate a saved HW2 run offline.")
     parser.add_argument("directory", type=Path, help="directory containing config.toml, report.json and trace.jsonl")
     parser.add_argument("--summary", action="store_true", help="print turn, token, tool, label and patch counts as JSON")
+    parser.add_argument("--compare-discovery", metavar="OTHER_RUN", type=Path,
+                        help="require matching complete scanner inventories in both saved runs")
     args = parser.parse_args()
-    report, events = check_saved_run(args.directory)
+    config, report, events = _read_checked_run(args.directory)
+    if args.compare_discovery:
+        try:
+            compare_discovery(config, report, args.compare_discovery)
+        except ValueError as exc:
+            parser.exit(1, f"discovery comparison failed: {exc}\n")
     if args.summary:
-        print(json.dumps(run_summary(report, events), indent=2))
+        summary = run_summary(report, events)
+        if args.compare_discovery:
+            summary["discovery_match"] = True
+        print(json.dumps(summary, indent=2))
     else:
         print(f"status={events[-1]['status']} alerts={len(report['alerts'])} events={len(events)} "
-              f"tokens={report['budget']['used_tokens']}")
+              f"tokens={report['budget']['used_tokens']}" + (" discovery=match" if args.compare_discovery else ""))

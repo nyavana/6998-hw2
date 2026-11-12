@@ -1,0 +1,245 @@
+{
+  "target": {
+    "input": "/sandbox/work/target",
+    "commit": "eff8027f3dc4910be1659ee71f4b4a454ade5a8c"
+  },
+  "scan": {
+    "bandit_version": "1.9.4",
+    "min_severity": "MEDIUM",
+    "alert_count": 10
+  },
+  "budget": {
+    "max_tokens": 0,
+    "used_tokens": 0,
+    "exhausted": true
+  },
+  "alerts": [
+    {
+      "path": "radicale/auth/oauth2.py",
+      "line": 60,
+      "test_id": "B113",
+      "severity": "MEDIUM",
+      "confidence": "LOW",
+      "message": "Call to requests without timeout",
+      "alert_id": "alert-000001",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "radicale/hook/email/__init__.py",
+      "line": 227,
+      "test_id": "B324",
+      "severity": "HIGH",
+      "confidence": "HIGH",
+      "message": "Use of weak SHA1 hash for security. Consider usedforsecurity=False",
+      "alert_id": "alert-000002",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "radicale/sharing/files.py",
+      "line": 131,
+      "test_id": "B301",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Pickle and modules that wrap it can be unsafe when used to deserialize untrusted data, possible security issue.",
+      "alert_id": "alert-000003",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "radicale/sharing/files.py",
+      "line": 208,
+      "test_id": "B301",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Pickle and modules that wrap it can be unsafe when used to deserialize untrusted data, possible security issue.",
+      "alert_id": "alert-000004",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "radicale/sharing/files.py",
+      "line": 316,
+      "test_id": "B301",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Pickle and modules that wrap it can be unsafe when used to deserialize untrusted data, possible security issue.",
+      "alert_id": "alert-000005",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "radicale/sharing/files.py",
+      "line": 374,
+      "test_id": "B301",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Pickle and modules that wrap it can be unsafe when used to deserialize untrusted data, possible security issue.",
+      "alert_id": "alert-000006",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "radicale/storage/multifilesystem/cache.py",
+      "line": 109,
+      "test_id": "B301",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Pickle and modules that wrap it can be unsafe when used to deserialize untrusted data, possible security issue.",
+      "alert_id": "alert-000007",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "radicale/storage/multifilesystem/history.py",
+      "line": 53,
+      "test_id": "B301",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Pickle and modules that wrap it can be unsafe when used to deserialize untrusted data, possible security issue.",
+      "alert_id": "alert-000008",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "radicale/storage/multifilesystem/lock.py",
+      "line": 102,
+      "test_id": "B602",
+      "severity": "HIGH",
+      "confidence": "HIGH",
+      "message": "subprocess call with shell=True identified, security issue.",
+      "alert_id": "alert-000009",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "radicale/storage/multifilesystem/sync.py",
+      "line": 79,
+      "test_id": "B301",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Pickle and modules that wrap it can be unsafe when used to deserialize untrusted data, possible security issue.",
+      "alert_id": "alert-000010",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    }
+  ],
+  "discovery_complete": true,
+  "accounting_complete": true,
+  "model": {
+    "provider": "openai",
+    "name": "gpt-6.1-terra"
+  },
+  "terminal_status": "budget_exhausted"
+}

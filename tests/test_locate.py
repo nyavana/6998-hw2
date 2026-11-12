@@ -48,6 +48,8 @@ def test_locate_over_stdio(tmp_path):
 
             schemas = {tool.name: tool.input_schema for tool in (await client.list_tools()).tools}
             offered = await discover_model_tools(client)
+            descriptions = {tool["name"]: tool["description"] for tool in offered}
+            assert "at most 200" in descriptions["read_file"] and "both endpoints" in descriptions["read_file"]
             assert {tool["name"]: tool["parameters"] for tool in offered} == {
                 name: schemas[name] for name in ("locate", "read_file", "rescan")
             }

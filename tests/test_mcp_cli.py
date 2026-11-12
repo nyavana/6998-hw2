@@ -1,3 +1,4 @@
+import asyncio
 from copy import deepcopy
 import json
 from pathlib import Path
@@ -7,7 +8,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from hw2_artifacts import check_artifacts
+from hw2_artifacts import check_artifacts, check_saved_run
 from hw2_cli import main
 from hw2_scan import scan_file
 from test_locate import launcher
@@ -21,7 +22,7 @@ COMMIT = "f1291485808b66e20ddb6b01b10dc71b3df8c8ba"
 
 
 @pytest.fixture
-def run_cli(tmp_path, monkeypatch):
+def launch_file(tmp_path, monkeypatch):
     source = tmp_path / "original"
     workspace = tmp_path / "workspace"
     workspace.mkdir()
@@ -37,6 +38,13 @@ def run_cli(tmp_path, monkeypatch):
     }}}))
     monkeypatch.setenv("HW2_WORKSPACE", str(workspace))
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    return launch_file
+
+
+@pytest.fixture
+def run_cli(tmp_path, launch_file):
+    source = tmp_path / "original"
+    workspace = tmp_path / "workspace"
     config = tmp_path / "run.toml"
     output = tmp_path / "output"
 
@@ -52,6 +60,67 @@ def run_cli(tmp_path, monkeypatch):
         return report, events
 
     return run
+
+
+@pytest.mark.parametrize("failure", ["server startup", "scan manifest"])
+def test_mcp_discovery_failure_saves_artifacts(tmp_path, monkeypatch, launch_file, failure):
+    pin = tmp_path / "target-commit"
+    pin.write_text(COMMIT)
+    monkeypatch.setattr("hw2_cli.TARGET_COMMIT_FILE", pin)
+    if failure == "server startup":
+        spec = json.loads(launch_file.read_text())
+        spec["mcpServers"]["analysis"]["args"] = ["-c", "pass"]
+        launch_file.write_text(json.dumps(spec))
+    else:
+        (tmp_path / "original" / CASE).write_text("def broken(:\n")
+
+    source = tmp_path / "workspace"
+    output = tmp_path / "run"
+    config = tmp_path / "discovery.toml"
+    config.write_bytes((ROOT / "configs/mcp.toml").read_bytes().replace(
+        b'"mcp.json"', json.dumps(str(launch_file)).encode()))
+    provider = Mock()
+    code = main(["--input", str(source), "--output", str(output), "--config", str(config)], provider=provider)
+    assert code == 1
+    report, events = check_saved_run(output)
+    assert report["target"]["commit"] == COMMIT
+    assert not report["discovery_complete"] and report["alerts"] == []
+    assert report["accounting_complete"] and report["budget"]["used_tokens"] == 0
+    assert report["terminal_status"] == "error"
+    assert any(failure in event.get("error", "") for event in events)
+    assert (output / "config.toml").read_bytes() == config.read_bytes()
+    provider.assert_not_called()
+
+
+@pytest.mark.parametrize("stage", ["manifest", "selection", "provider"])
+def test_cancelled_mcp_run_finalizes_artifacts(tmp_path, monkeypatch, launch_file, stage):
+    pin = tmp_path / "target-commit"
+    pin.write_text(COMMIT)
+    monkeypatch.setattr("hw2_cli.TARGET_COMMIT_FILE", pin)
+
+    async def cancel(*args):
+        asyncio.current_task().cancel()
+        await asyncio.sleep(0)
+
+    if stage == "manifest":
+        monkeypatch.setattr("hw2_cli.read_scan_manifest", cancel)
+    elif stage == "selection":
+        monkeypatch.setattr("hw2_runtime.EvidenceSession.set_alert", cancel)
+    provider = Mock(side_effect=asyncio.CancelledError)
+    config = tmp_path / "run.toml"
+    config.write_text((ROOT / "configs/mcp.toml").read_text().replace('"mcp.json"', json.dumps(str(launch_file))))
+    output = tmp_path / "run"
+    code = main(["--input", str(tmp_path / "workspace"), "--output", str(output), "--config", str(config)],
+                provider=provider)
+    assert code == 1
+    report, events = check_saved_run(output)
+    assert report["terminal_status"] == "error" and report["budget"]["used_tokens"] == 0
+    assert report["discovery_complete"] == (stage != "manifest")
+    assert report["accounting_complete"] == (stage != "provider")
+    assert provider.call_count == int(stage == "provider")
+    if stage == "selection":
+        result, = [event for event in events if event["kind"] == "tool_result"]
+        assert result["tool"] == "set_alert" and not result["ok"]
 
 
 @pytest.mark.parametrize("label,replacement,disposition", [

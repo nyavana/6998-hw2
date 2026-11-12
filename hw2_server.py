@@ -74,9 +74,13 @@ class AnalysisServer(MCPServer):
         tools = [closed_tool(self.set_alert, "Host control: select the open alert.")]
         if workspace is not None:
             tools.append(closed_tool(self.locate, "Locate the Python callable or module at a one-based source line."))
-            tools.append(closed_tool(self.read_file, "Read complete source lines in an inclusive, one-based range."))
+            tools.append(closed_tool(self.read_file, "Read at most 200 complete source lines per call. "
+                                     "Line numbers start at one and both endpoints count."))
             tools.append(closed_tool(self.rescan, "Run Bandit on the selected alert's current file. Return remaining rules and lines."))
-            tools.append(closed_tool(self.propose_edit, "Draft one exact edit of the selected finding's file. Return its diff, applicability to the pinned file, and fresh rescan findings."))
+            tools.append(closed_tool(self.propose_edit, "Replace one exact match in the selected file with the complete fix. "
+                                     "The diff must apply to the pinned file, change the original flagged line, "
+                                     "and clear the flagged Bandit rule at its mapped location on rescan. "
+                                     "Returns the diff, the three checks and remaining findings."))
         super().__init__("analysis", tools=tools)
         self.selected_findings: tuple[dict, ...] = ()
         self.findings = list(findings)
@@ -278,9 +282,11 @@ class AnalysisServer(MCPServer):
                     return await super().call_tool(name, arguments, context)
             return await super().call_tool(name, arguments, context)
         except ToolError as error:
-            # MCP 2.3 wraps tool exceptions. Restore only a deliberate access refusal.
+            # MCP wraps backend exceptions. Preserve the layer that denied the call.
             if isinstance(error.__cause__, AccessRefused):
                 raise error.__cause__ from None
+            if isinstance(error.__cause__, PermissionError) and error.__cause__.errno in (errno.EACCES, errno.EPERM):
+                raise AccessRefused("kernel: permission denied") from None
             raise
 
 

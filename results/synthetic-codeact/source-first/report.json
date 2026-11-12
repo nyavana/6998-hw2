@@ -1,0 +1,54 @@
+{
+  "target": {
+    "input": "/app/agent/examples/codeact-display.zip",
+    "commit": "9a403cd33983ecac5a26411bdb3a1a1683455d0d",
+    "exercise": "fixed_actions"
+  },
+  "scan": {
+    "bandit_version": "1.9.4",
+    "min_severity": "MEDIUM",
+    "alert_count": 1
+  },
+  "budget": {
+    "max_tokens": 1000000,
+    "used_tokens": 3498,
+    "exhausted": false
+  },
+  "alerts": [
+    {
+      "path": "testcode/BenchmarkTest00011.py",
+      "line": 2,
+      "test_id": "B108",
+      "severity": "MEDIUM",
+      "confidence": "MEDIUM",
+      "message": "Probable insecure usage of temp file/directory.",
+      "alert_id": "alert-000001",
+      "status": "classified",
+      "label": 0,
+      "rationale": "The hard-coded temporary path is only formatted into a display string; it is not used to create or access a file or directory.",
+      "evidence": [
+        {
+          "path": "testcode/BenchmarkTest00011.py",
+          "start_line": 1,
+          "end_line": 3
+        }
+      ],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    }
+  ],
+  "discovery_complete": true,
+  "accounting_complete": true,
+  "model": {
+    "provider": "openai",
+    "name": "gpt-6.1-terra"
+  },
+  "terminal_status": "completed"
+}

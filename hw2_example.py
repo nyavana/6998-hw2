@@ -8,7 +8,7 @@ import tomllib
 from zipfile import ZipFile
 
 from hw2_artifacts import ROOT
-from hw2_host import ToolArguments, validate_evidence
+from hw2_host import CodeActSource, dispatch_case_action
 from hw2_patch import verify_exact_edit
 from hw2_runtime import run_codeact
 from hw2_source import read_source_lines
@@ -73,14 +73,14 @@ class ExampleWorkspace:
         self._cache = case_dir / "cache"
         self._cache.mkdir()
         self._analysis = None
-        self._observed = set()
+        self._source = CodeActSource(self._path, self._pinned)
 
     @property
     def observed_line_count(self):
-        return len(self._observed)
+        return self._source.observed_line_count
 
     def evidence(self, spans):
-        return validate_evidence(spans, self._observed)
+        return self._source.evidence(spans)
 
     def _locate(self):
         if self._analysis is None:
@@ -100,27 +100,24 @@ class ExampleWorkspace:
         return verify_exact_edit(self._project.parent, self._path, self._finding,
                                  self._snapshot.read_bytes(), self._pinned, old, new)
 
-    async def dispatch(self, name, args, offered):
-        action = next((action for action in offered if action["name"] == name), None)
-        if action is None or name not in {tool["name"] for tool in self.proposal_tools}:
-            return {"ok": False, "refused_by": "dispatcher", "error": "tool was not offered"}
-        if not ToolArguments(action["parameters"]).is_valid(args):
-            return {"ok": False, "refused_by": "dispatcher", "error": "invalid tool arguments"}
-        if name == "propose_edit":
-            try:
-                proposal = self._propose_edit(args["old"], args["new"])
-            except (ValueError, SyntaxError) as exc:
-                return {"ok": False, "error": str(exc)}
-            return {"ok": True, "result": proposal}
+    def _submit_proposal(self, old, new):
+        try:
+            proposal = self._propose_edit(old, new)
+        except (ValueError, SyntaxError) as exc:
+            return {"ok": False, "error": str(exc)}
+        return {"ok": True, "result": proposal}
+
+    def _inspect_excerpt(self):
         self._locate()
-        if name == "inspect_excerpt":
-            first = max(1, self._line - 8)
-            excerpt = read_source_lines(BytesIO(self._pinned), self._path, first, self._line + 8)
-            self._observed.update((row["path"], row["line"]) for row in excerpt["lines"])
-            result = {"lines": excerpt["lines"], "signature": self._signature}
-            if excerpt["truncated"]:
-                result["truncated"] = True
-            return {"ok": True, "result": result}
+        first = max(1, self._line - 8)
+        excerpt = self._source.read_lines(first, self._line + 8)
+        result = {"lines": excerpt["lines"], "signature": self._signature}
+        if excerpt["truncated"]:
+            result["truncated"] = True
+        return {"ok": True, "result": result}
+
+    def _inspect_dependencies(self):
+        self._locate()
         variables = set()
         if self._signature is not None:
             page = self._analysis.get_ddg(self._signature, page_size=32)
@@ -130,6 +127,11 @@ class ExampleWorkspace:
                     break
                 page = self._analysis.get_ddg(self._signature, page_size=32, cursor=page.next_cursor)
         return {"ok": True, "result": {"variables": sorted(variables)}}
+
+    async def dispatch(self, name, args, offered):
+        handlers = {"inspect_excerpt": self._inspect_excerpt, "inspect_dependencies": self._inspect_dependencies,
+                    "propose_edit": self._submit_proposal}
+        return await dispatch_case_action(name, args, offered, handlers)
 
 
 async def run_example(source, output, config, config_text, example, provider):

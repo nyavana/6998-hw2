@@ -1,12 +1,16 @@
 """Serial runtime: runtime owns observations, accounting, and row settlement."""
 
+from asyncio import CancelledError
 from contextlib import AbstractAsyncContextManager, AsyncExitStack, contextmanager
+from inspect import iscoroutinefunction
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from jsonschema.exceptions import ValidationError
+
 from hw2_artifacts import Artifacts, strict_loads
-from hw2_host import EvidenceSession, discover_model_tools, route_remediation
+from hw2_host import EvidenceSession, discover_model_tools, mcp_failure, route_remediation
 from hw2_provider import OpenAIProvider, estimated_input, function_call_output, request, usage_from
 from hw2_scan import scan_workspace
 
@@ -35,6 +39,24 @@ def classification(text, workspace):
         raise ValueError("rationale must be nonempty")
     value["evidence"] = workspace.evidence(value["evidence"])
     return value
+
+
+def proposal_outcome(proposal):
+    if not isinstance(proposal, dict):
+        raise ValueError("invalid result from the patch verifier")
+    checks = {key: proposal.get(key) for key in ("applies", "touches_flagged_line", "clean_rescan")}
+    diff = proposal.get("diff")
+    encoding = proposal.get("diff_encoding")
+    if any(type(value) is not bool for value in checks.values()):
+        raise ValueError("expected three boolean patch checks")
+    if not isinstance(diff, str) or encoding not in ("utf-8", "latin-1"):
+        raise ValueError("invalid encoded patch")
+    headers = diff.encode(encoding).split(b"\n", 3)
+    if (len(headers) != 4 or not headers[0].startswith(b"--- ")
+            or not headers[1].startswith(b"+++ ") or not headers[2].startswith(b"@@ ")):
+        raise ValueError("expected a single-file unified diff from the verifier")
+    return {"status": "accepted" if all(checks.values()) else "rejected", "checks": checks,
+            "diff": diff, "diff_encoding": encoding}
 
 
 async def process_reply(response, conversation, workspace, artifacts, finding, offered, *, remediation=False, via="mcp"):
@@ -120,21 +142,24 @@ async def process_reply(response, conversation, workspace, artifacts, finding, o
                     result = {"ok": False, "refused_by": "dispatcher", "error": "malformed tool call"}
                 else:
                     result = await workspace.dispatch(name, args, offered)
-            except (Exception, KeyboardInterrupt) as exc:
+            except (Exception, KeyboardInterrupt, CancelledError) as exc:
                 fatal = exc
                 result = {"ok": False, "error": "tool failed (" + type(exc).__name__ + ")"}
-            artifacts.emit("tool_result", alert_id, via=via, tool=name, call_id=call_id, **result)
-            if remediation and name == "propose_edit" and result["ok"]:
-                proposal = result["result"]
-                checks = {k: proposal[k] for k in ("applies", "touches_flagged_line", "clean_rescan")}
-                if (any(type(v) is not bool for v in checks.values()) or not isinstance(proposal["diff"], str)
-                        or not proposal["diff"].strip() or proposal["diff_encoding"] not in ("utf-8", "latin-1")):
-                    raise ValueError("invalid result from the patch verifier")
-                disposition = "accepted" if all(checks.values()) else "rejected"
-                artifacts.rows[alert_id]["remediation"] = dict(status=disposition, checks=checks,
-                    diff=proposal["diff"], diff_encoding=proposal["diff_encoding"])
-                artifacts.emit("state_change", alert_id, node="remediation", checks=checks)
-                return True
+            outcome = None
+            try:
+                if remediation and name == "propose_edit" and isinstance(result, dict) and result.get("ok") is True:
+                    outcome = proposal_outcome(result.get("result"))
+                artifacts.emit("tool_result", alert_id, via=via, tool=name, call_id=call_id, **result)
+            except (TypeError, ValueError, ValidationError, RecursionError) as exc:
+                # The trace writer validates and serializes before committing the event.
+                fatal = exc
+                result = {"ok": False, "error": "invalid tool feedback (" + type(exc).__name__ + ")"}
+                artifacts.emit("tool_result", alert_id, via=via, tool=name, call_id=call_id, **result)
+            else:
+                if outcome is not None:
+                    artifacts.rows[alert_id]["remediation"] = outcome
+                    artifacts.emit("state_change", alert_id, node="remediation", checks=outcome["checks"])
+                    return True
             if not id_error:
                 conversation.append(function_call_output(call_id, result))
         if id_error:
@@ -195,7 +220,7 @@ async def classify_finding(finding, workspace, artifacts, config, provider, read
         try:
             response = provider(payload)
             usage = usage_from(response)
-        except (Exception, KeyboardInterrupt) as exc:
+        except (Exception, KeyboardInterrupt, CancelledError) as exc:
             artifacts.accounting_complete = False
             artifacts.emit("state_change", alert_id, node="provider_failure",
                            model_steps=model_steps, error=type(exc).__name__)
@@ -238,9 +263,13 @@ async def run_codeact(root, output, config, config_text, target, provider, *, st
         for finding in artifacts.findings:
             async with AsyncExitStack() as case:
                 bindings, conversation = case.enter_context(codeact_case(root, finding))
-                workspace = open_case(bindings, finding, conversation) if open_case is not None else None
+                workspace = open_case(bindings, finding.copy(), conversation) if open_case is not None else None
                 if isinstance(workspace, AbstractAsyncContextManager):
                     workspace = await case.enter_async_context(workspace)
+                else:
+                    close = getattr(workspace, "close", None)
+                    if iscoroutinefunction(close):
+                        case.push_async_callback(close)
                 # A workspace can suppress an exception on exit. Only a returned
                 # classifier result can mark this case as completed.
                 status, reason = "error", "case workspace exited before the classifier returned"
@@ -251,7 +280,7 @@ async def run_codeact(root, output, config, config_text, target, provider, *, st
                     conversation=conversation, via="codeact", model_steps=steps)
             if status != "completed":
                 break
-    except (Exception, KeyboardInterrupt) as exc:
+    except (Exception, KeyboardInterrupt, CancelledError) as exc:
         stage = "case" if artifacts.discovery_complete else "discovery"
         reason = f"CodeAct {stage} failure ({type(exc).__name__})"
         if stage == "discovery" and isinstance(exc, ValueError):
@@ -262,7 +291,7 @@ async def run_codeact(root, output, config, config_text, target, provider, *, st
         if owned_provider:
             try:
                 provider.close()
-            except (Exception, KeyboardInterrupt) as exc:
+            except (Exception, KeyboardInterrupt, CancelledError) as exc:
                 status, reason = "error", f"provider cleanup failure ({type(exc).__name__})"
     report = artifacts.finish(status, reason)
     return (0 if status in ("completed", "budget_exhausted") else 1), report
@@ -289,14 +318,13 @@ async def run(client, server_name, findings, output, config, target, config_text
             artifacts.emit("tool_request", alert_id, via="mcp", tool="set_alert", args={"alert_id": alert_id})
             try:
                 selected = await workspace.set_alert(alert_id)
-            except (Exception, KeyboardInterrupt):
+            except (Exception, KeyboardInterrupt, CancelledError):
                 artifacts.emit("tool_result", alert_id, via="mcp", tool="set_alert", ok=False, error="MCP selection failed")
                 raise
             ok = not selected.is_error and selected.structured_content == {"result": finding["path"]}
             if not ok:
-                message = next((part.text for part in selected.content if part.type == "text"), "selection failed")
-                refusal = {"refused_by": "server"} if selected.is_error and message.startswith("refused:") else {}
-                artifacts.emit("tool_result", alert_id, via="mcp", tool="set_alert", ok=False, error=message, **refusal)
+                artifacts.emit("tool_result", alert_id, via="mcp", tool="set_alert",
+                               **mcp_failure(selected, "selection failed"))
                 raise ValueError("server failed to select the scanned finding")
             artifacts.emit("tool_result", alert_id, via="mcp", tool="set_alert", ok=True, result=selected.structured_content)
             status, reason, model_steps = await classify_finding(
@@ -305,14 +333,14 @@ async def run(client, server_name, findings, output, config, target, config_text
             if status != "completed":
                 break
         artifacts.emit("routing", decision="select -> finalize: " + status, by="runtime")
-    except (Exception, KeyboardInterrupt) as exc:
+    except (Exception, KeyboardInterrupt, CancelledError) as exc:
         status, reason = "error", "runtime failure (" + type(exc).__name__ + ")"
         artifacts.emit("routing", decision="failure -> finalize", by="runtime", error=reason)
     finally:
         if owned_provider:
             try:
                 provider.close()
-            except (Exception, KeyboardInterrupt) as exc:
+            except (Exception, KeyboardInterrupt, CancelledError) as exc:
                 status, reason = "error", "provider cleanup failure (" + type(exc).__name__ + ")"
                 artifacts.emit("routing", decision="cleanup failure -> finalize", by="runtime", error=reason)
     report = artifacts.finish(status, reason)

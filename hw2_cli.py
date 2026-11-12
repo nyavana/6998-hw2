@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+from contextlib import AsyncExitStack
 from functools import partial
 import json
 from pathlib import Path
@@ -10,7 +11,7 @@ import tomllib
 
 from mcp import Client, StdioServerParameters
 
-from hw2_artifacts import ROOT, validate
+from hw2_artifacts import Artifacts, ROOT, validate
 from hw2_example import load_example, run_example
 from hw2_host import read_scan_manifest
 from hw2_runtime import run, run_codeact
@@ -79,8 +80,25 @@ async def execute(source, output, config, config_text, backend, provider, *, ope
         return await run_codeact(source, output, config, config_text, target, provider,
                                  stage_input=stage_input, open_case=open_case)
     server_name, params = backend
-    async with Client(params) as client:
-        manifest = await read_scan_manifest(client, config["scan"])
+    async with AsyncExitStack() as stack:
+        stage = "server startup"
+        try:
+            client = await stack.enter_async_context(Client(params))
+            stage = "scan manifest"
+            manifest = await read_scan_manifest(client, config["scan"])
+        except (Exception, KeyboardInterrupt, asyncio.CancelledError) as exc:
+            # A failed server cannot tell us its revision. Use the image metadata.
+            if not TARGET_COMMIT_FILE.is_file():
+                raise
+            commit = TARGET_COMMIT_FILE.read_text(encoding="ascii").strip()
+            if commit not in TARGETS:
+                raise ValueError("unknown packaged target revision") from exc
+            output.mkdir(parents=True, exist_ok=True)
+            artifacts = Artifacts(output, {"input": str(source), "commit": commit}, config)
+            (output / "config.toml").write_bytes(config_text.encode("utf-8"))
+            reason = f"MCP {stage} failure ({type(exc).__name__})"
+            artifacts.emit("routing", decision="failure -> finalize", by="runtime", error=reason)
+            return 1, artifacts.finish("error", reason)
         target = {"input": str(source), "commit": manifest["commit"]}
         output.mkdir(parents=True, exist_ok=True)
         return await run(client, server_name, manifest["findings"], output, config, target, config_text, provider)
@@ -103,7 +121,7 @@ def main(argv=None, provider=None, *, open_case=None):
         print(f"{report['terminal_status']}: {len(report['alerts'])} alerts, "
               f"{report['budget']['used_tokens']} known tokens; {Path(args.output).resolve()}")
         return code
-    except Exception as exc:
+    except (Exception, KeyboardInterrupt, asyncio.CancelledError) as exc:
         print("run failed (" + type(exc).__name__ + "): "
               + (str(exc)[:500] if isinstance(exc, ValueError) else "check server startup and output storage"), file=sys.stderr)
         return 1

@@ -1,0 +1,487 @@
+{
+  "target": {
+    "input": "/sandbox/work/target",
+    "commit": "bbe9c7eeb520b0a67e92d133dfc137a3688dc7f2"
+  },
+  "scan": {
+    "bandit_version": "1.9.4",
+    "min_severity": "MEDIUM",
+    "alert_count": 21
+  },
+  "budget": {
+    "max_tokens": 0,
+    "used_tokens": 0,
+    "exhausted": true
+  },
+  "alerts": [
+    {
+      "path": "python/sglang/multimodal_gen/runtime/distributed/group_coordinator.py",
+      "line": 532,
+      "test_id": "B301",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Pickle and modules that wrap it can be unsafe when used to deserialize untrusted data, possible security issue.",
+      "alert_id": "alert-000001",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "python/sglang/multimodal_gen/runtime/distributed/utils.py",
+      "line": 116,
+      "test_id": "B301",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Pickle and modules that wrap it can be unsafe when used to deserialize untrusted data, possible security issue.",
+      "alert_id": "alert-000002",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "python/sglang/multimodal_gen/runtime/distributed/utils.py",
+      "line": 136,
+      "test_id": "B301",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Pickle and modules that wrap it can be unsafe when used to deserialize untrusted data, possible security issue.",
+      "alert_id": "alert-000003",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "python/sglang/multimodal_gen/runtime/loader/component_loaders/component_loader.py",
+      "line": 270,
+      "test_id": "B615",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Unsafe Hugging Face Hub download without revision pinning in from_pretrained()",
+      "alert_id": "alert-000004",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "python/sglang/multimodal_gen/runtime/loader/component_loaders/component_loader.py",
+      "line": 282,
+      "test_id": "B615",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Unsafe Hugging Face Hub download without revision pinning in from_pretrained()",
+      "alert_id": "alert-000005",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "python/sglang/multimodal_gen/runtime/loader/component_loaders/component_loader.py",
+      "line": 294,
+      "test_id": "B615",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Unsafe Hugging Face Hub download without revision pinning in from_pretrained()",
+      "alert_id": "alert-000006",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "python/sglang/multimodal_gen/runtime/loader/weight_utils.py",
+      "line": 235,
+      "test_id": "B614",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Use of unsafe PyTorch load",
+      "alert_id": "alert-000007",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "python/sglang/multimodal_gen/runtime/managers/scheduler.py",
+      "line": 276,
+      "test_id": "B301",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Pickle and modules that wrap it can be unsafe when used to deserialize untrusted data, possible security issue.",
+      "alert_id": "alert-000008",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "python/sglang/multimodal_gen/runtime/models/encoders/bert.py",
+      "line": 22,
+      "test_id": "B615",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Unsafe Hugging Face Hub download without revision pinning in from_pretrained()",
+      "alert_id": "alert-000009",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "python/sglang/multimodal_gen/runtime/models/encoders/bert.py",
+      "line": 25,
+      "test_id": "B615",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Unsafe Hugging Face Hub download without revision pinning in from_pretrained()",
+      "alert_id": "alert-000010",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "python/sglang/multimodal_gen/runtime/models/registry.py",
+      "line": 186,
+      "test_id": "B301",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Pickle and modules that wrap it can be unsafe when used to deserialize untrusted data, possible security issue.",
+      "alert_id": "alert-000011",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "python/sglang/multimodal_gen/runtime/models/vision_utils.py",
+      "line": 107,
+      "test_id": "B113",
+      "severity": "MEDIUM",
+      "confidence": "LOW",
+      "message": "Call to requests without timeout",
+      "alert_id": "alert-000012",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "python/sglang/multimodal_gen/runtime/models/vision_utils.py",
+      "line": 160,
+      "test_id": "B113",
+      "severity": "MEDIUM",
+      "confidence": "LOW",
+      "message": "Call to requests without timeout",
+      "alert_id": "alert-000013",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "python/sglang/multimodal_gen/runtime/pipelines_core/stages/model_specific_stages/qwen_image_layered.py",
+      "line": 121,
+      "test_id": "B615",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Unsafe Hugging Face Hub download without revision pinning in from_pretrained()",
+      "alert_id": "alert-000014",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "python/sglang/multimodal_gen/runtime/scheduler_client.py",
+      "line": 29,
+      "test_id": "B301",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Pickle and modules that wrap it can be unsafe when used to deserialize untrusted data, possible security issue.",
+      "alert_id": "alert-000015",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "python/sglang/multimodal_gen/runtime/scheduler_client.py",
+      "line": 166,
+      "test_id": "B301",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Pickle and modules that wrap it can be unsafe when used to deserialize untrusted data, possible security issue.",
+      "alert_id": "alert-000016",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "python/sglang/multimodal_gen/runtime/utils/distributed.py",
+      "line": 57,
+      "test_id": "B301",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Pickle and modules that wrap it can be unsafe when used to deserialize untrusted data, possible security issue.",
+      "alert_id": "alert-000017",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "python/sglang/multimodal_gen/runtime/utils/hf_diffusers_utils.py",
+      "line": 794,
+      "test_id": "B615",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Unsafe Hugging Face Hub download without revision pinning in hf_hub_download()",
+      "alert_id": "alert-000018",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "python/sglang/multimodal_gen/runtime/utils/hf_diffusers_utils.py",
+      "line": 839,
+      "test_id": "B615",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Unsafe Hugging Face Hub download without revision pinning in snapshot_download()",
+      "alert_id": "alert-000019",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "scripts/playground/replay_request_dump.py",
+      "line": 57,
+      "test_id": "B301",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Pickle and modules that wrap it can be unsafe when used to deserialize untrusted data, possible security issue.",
+      "alert_id": "alert-000020",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "scripts/playground/replay_request_dump.py",
+      "line": 83,
+      "test_id": "B113",
+      "severity": "MEDIUM",
+      "confidence": "LOW",
+      "message": "Call to requests without timeout",
+      "alert_id": "alert-000021",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    }
+  ],
+  "discovery_complete": true,
+  "accounting_complete": true,
+  "model": {
+    "provider": "openai",
+    "name": "gpt-6.1-terra"
+  },
+  "terminal_status": "budget_exhausted"
+}

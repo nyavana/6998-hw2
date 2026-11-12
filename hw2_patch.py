@@ -95,6 +95,13 @@ def _check_selected_path(path: str, finding: dict) -> None:
 def verify_exact_edit(directory: Path, path: str, finding: dict, staged: bytes, pinned: bytes,
                       old: str, new: str) -> dict:
     """Edit the staged bytes in a private tree and check the resulting diff against pristine bytes."""
+    edited = replace_once(BytesIO(staged), old, new)
+    return verify_candidate(directory, path, finding, staged=staged, edited=edited, pinned=pinned)
+
+
+def verify_candidate(directory: Path, path: str, finding: dict, *,
+                     staged: bytes, edited: bytes, pinned: bytes) -> dict:
+    """Derive the checks from host snapshots of the pre-edit, post-edit and pinned source."""
     _check_selected_path(path, finding)
     with TemporaryDirectory(dir=directory) as temporary:
         tree = Path(temporary)
@@ -103,7 +110,7 @@ def verify_exact_edit(directory: Path, path: str, finding: dict, staged: bytes, 
         original.parent.mkdir(parents=True)
         candidate.parent.mkdir(parents=True)
         original.write_bytes(staged)
-        candidate.write_bytes(replace_once(BytesIO(staged), old, new))
+        candidate.write_bytes(edited)
         return verify_staged_edit(tree, path, finding, BytesIO(pinned))
 
 

@@ -5,8 +5,27 @@ from mcp import Client
 import pytest
 
 from hw2_host import discover_model_tools
+from hw2_patch import verify_candidate
 from hw2_server import stage_approved_files
 from test_locate import launcher
+
+
+def test_direct_edit_checks_the_candidate_bytes_against_an_independent_pin(tmp_path):
+    finding = {"path": "display.py", "line": 2, "test_id": "B108"}
+    pinned = b'amount = 1\nlabel = "/tmp/demo"\n'
+    staged = pinned + b'# local fixture note\n'
+    edited = b'amount = 2\nlabel = "demo"\n# local fixture note\n'
+    proposal = verify_candidate(tmp_path, "display.py", finding, staged=staged, edited=edited, pinned=pinned)
+    assert proposal["touches_flagged_line"] and proposal["clean_rescan"]
+    assert proposal["applies"] is False  # The extra context line is absent from the pin.
+    assert proposal["remaining"] == []
+
+    # A candidate that retains the flagged pattern must fail the rescan.
+    edited = pinned.replace(b"/tmp/demo", b"/tmp/other")
+    proposal = verify_candidate(tmp_path, "display.py", finding, staged=pinned, edited=edited, pinned=pinned)
+    assert proposal["applies"] and proposal["touches_flagged_line"]
+    assert proposal["clean_rescan"] is False
+    assert proposal["remaining"] == [{"path": "display.py", "line": 2, "test_id": "B108"}]
 
 
 def test_proposal_diff_replays_scanned_candidate_without_modifying_inputs(tmp_path):
@@ -31,12 +50,16 @@ def test_proposal_diff_replays_scanned_candidate_without_modifying_inputs(tmp_pa
                 return await client.call_tool("propose_edit", {"path": target, "old": "/tmp/café", "new": new})
 
             assert "propose_edit" not in {t["name"] for t in await discover_model_tools(client)}
-            assert "propose_edit" in {t["name"] for t in await discover_model_tools(client, remediation=True)}
+            descriptions = {t["name"]: t["description"] for t in await discover_model_tools(client, remediation=True)}
+            for condition in ("pinned file", "original flagged line", "flagged Bandit rule"):
+                assert condition in descriptions["propose_edit"]
             assert (await propose(path, "example.txt")).is_error
             selected = await client.call_tool("set_alert", {"alert_id": "alert-000001"})
             assert selected.structured_content == {"result": path}
-            denied = await propose(other, "example.txt")
-            assert denied.is_error and denied.content[0].text.startswith("refused:")
+            for destination in (other, str(source / path)):
+                denied = await propose(destination, "example.txt")
+                assert denied.is_error and denied.content[0].text.startswith("refused:")
+            assert (source / path).read_bytes() == original
 
             for replacement, remaining in [
                 ("example.txt", []),
