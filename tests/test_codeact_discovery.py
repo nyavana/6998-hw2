@@ -1,0 +1,170 @@
+from contextlib import asynccontextmanager
+import asyncio
+from hashlib import sha256
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+import pytest
+
+import hw2_cli
+from hw2_artifacts import check_saved_run
+from hw2_staging import OWASP_COMMIT
+
+
+CONFIG = Path(__file__).resolve().parents[1] / "configs/codeact.toml"
+CASE = "testcode/BenchmarkTest00011.py"
+SOURCE = 'first = "/tmp/example-first"\nsecond = "/tmp/example-second"\n'
+
+
+@pytest.fixture
+def benchmark(tmp_path, monkeypatch):
+    packaged = tmp_path / "packaged"
+    workspace = tmp_path / "workspace"
+    pin = tmp_path / "target-commit"
+    (packaged / "testcode").mkdir(parents=True)
+    (packaged / CASE).write_text(SOURCE)
+    (packaged / "helpers").mkdir()
+    (packaged / "app.py").write_text("raise AssertionError('target code executed')\n")
+    (packaged / "expectedresults.csv").write_text("withheld\n")
+    pin.write_text(OWASP_COMMIT + "\n")
+    monkeypatch.setattr(hw2_cli, "PACKAGED_TARGET", packaged)
+    monkeypatch.setattr(hw2_cli, "CODEACT_WORKSPACE", workspace)
+    monkeypatch.setattr(hw2_cli, "TARGET_COMMIT_FILE", pin)
+    monkeypatch.setattr(hw2_cli, "Client", lambda *a, **kw: pytest.fail("unexpected MCP client"))
+    return packaged, workspace, pin
+
+
+def run_cli(workspace, output, config_text):
+    config = output.with_suffix(".toml")
+    config.write_text(config_text)
+    provider = Mock(side_effect=AssertionError("unexpected provider call"))
+    code = hw2_cli.main(["--input", str(workspace), "--config", str(config),
+                         "--output", str(output)], provider=provider)
+    provider.assert_not_called()
+    return code
+
+
+def test_first_finding_launcher_limits_actions_and_credits_returned_lines(tmp_path, monkeypatch):
+    from scripts import run_first_codeact_finding as pilot
+
+    root = tmp_path / "stage"
+    pin = tmp_path / "pin"
+    for tree in (root, pin):
+        (tree / "testcode").mkdir(parents=True)
+        (tree / CASE).write_bytes(b"first = 1\r\nsecond = 2\n")
+    monkeypatch.setattr(pilot, "PACKAGED_TARGET", pin)
+    monkeypatch.setattr(pilot, "SOURCE_DIGEST", sha256((pin / CASE).read_bytes()).hexdigest())
+    finding = {"path": CASE, "line": 47, "test_id": "B608"}
+    case = pilot.FirstFinding({"root": root, "case_dir": tmp_path}, finding)
+    for code in ("print(42)", "print(42)\nread_lines(1, 2)"):
+        refusal = asyncio.run(case.dispatch("python", {"code": code}, case.tools))
+        assert refusal["refused_by"] == "dispatcher" and case.observed_line_count == 0
+    result = asyncio.run(case.dispatch("python", {"code": "read_lines(1, 1)"}, case.tools))
+    assert result["result"]["lines"] == [{"path": CASE, "line": 1, "text": "first = 1\r\n"}]
+    with pytest.raises(ValueError, match="fully observed"):
+        case.evidence([{"path": CASE, "start_line": 1, "end_line": 2}])
+    (root / CASE).write_bytes(b"changed = 1\n")
+    with pytest.raises(ValueError, match="differs from its clean OWASP pin"):
+        pilot.FirstFinding({"root": root}, finding)
+
+
+def test_scan_stages_only_approved_files_and_reuses_prepared_workspace(benchmark, tmp_path):
+    packaged, workspace, _ = benchmark
+    original = {p.relative_to(packaged): p.read_bytes() for p in packaged.rglob("*") if p.is_file()}
+    output = tmp_path / "zero"
+    zero = CONFIG.read_text().replace("max_tokens = 1000000", "max_tokens = 0")
+    assert not workspace.exists()
+    assert run_cli(workspace, output, zero) == 0
+    report, events = check_saved_run(output)
+    assert {p.name for p in workspace.iterdir()} == {"app.py", "helpers", "testcode"}
+    assert (workspace / CASE).read_bytes() == original[Path(CASE)]
+    assert (workspace / "app.py").read_bytes() == original[Path("app.py")]
+    assert report["target"]["commit"] == OWASP_COMMIT and report["discovery_complete"]
+    assert report["terminal_status"] == "budget_exhausted"
+    assert report["budget"] == {"max_tokens": 0, "used_tokens": 0, "exhausted": True}
+    assert [(r["alert_id"], r["path"], r["line"], r["test_id"], r["status"], r["label"])
+            for r in report["alerts"]] == [
+        (f"alert-{i:06d}", CASE, i, "B108", "budget_exhausted", None) for i in (1, 2)
+    ]
+    assert all(e["kind"] not in {"model_call", "tool_request", "tool_result", "discovery"} for e in events)
+
+    (workspace / CASE).write_text('first = "example"\n')
+    empty = tmp_path / "empty"
+    assert run_cli(workspace, empty, CONFIG.read_text()) == 0
+    report, events = check_saved_run(empty)
+    assert report["terminal_status"] == "completed" and report["alerts"] == []
+    assert report["discovery_complete"] and report["budget"]["used_tokens"] == 0
+    assert {p.relative_to(packaged): p.read_bytes() for p in packaged.rglob("*") if p.is_file()} == original
+
+
+def test_funded_findings_report_unavailable_dispatcher(benchmark, tmp_path):
+    _, workspace, _ = benchmark
+    output = tmp_path / "funded"
+    assert run_cli(workspace, output, CONFIG.read_text()) == 1
+    report, events = check_saved_run(output)
+    assert report["terminal_status"] == "error" and len(report["alerts"]) == 2
+    assert all(r["status"] == "error" and "benchmark action dispatcher" in r["rationale"].lower()
+               for r in report["alerts"])
+    assert all(e["kind"] not in {"model_call", "tool_request", "tool_result"} for e in events)
+
+
+@pytest.mark.parametrize("exit_mode", ["cutoff", "provider-error", "suppressed-error"])
+def test_case_closes_before_scratch_cleanup_on_early_exit(benchmark, tmp_path, exit_mode):
+    _, workspace, _ = benchmark
+    closed = []
+
+    @asynccontextmanager
+    async def open_case(bindings, finding, conversation):
+        scratch = bindings["case_dir"]
+        try:
+            yield SimpleNamespace(tools=[], proposal_tools=[], observed_line_count=0)
+        except RuntimeError:
+            if exit_mode != "suppressed-error":
+                raise
+        finally:
+            assert scratch.is_dir() and bindings["path"] == finding["path"] and conversation
+            closed.append(scratch)
+
+    if exit_mode == "cutoff":
+        provider = Mock(return_value={"status": "completed", "output": [],
+                                     "usage": {"input_tokens": 999999, "output_tokens": 1}})
+    else:
+        provider = Mock(side_effect=RuntimeError("synthetic provider error"))
+    output = tmp_path / "output"
+    code = hw2_cli.main(["--input", str(workspace), "--output", str(output), "--config", str(CONFIG)],
+                        provider=provider, open_case=open_case)
+    report, events = check_saved_run(output)
+    expected = (0, "budget_exhausted") if exit_mode == "cutoff" else (1, "error")
+    assert (code, report["terminal_status"]) == expected
+    provider.assert_called_once()
+    scratch, = closed
+    assert not scratch.exists()
+    assert events[-1]["kind"] == "terminal" and len(report["alerts"]) == 2
+
+
+def test_scan_failure_records_incomplete_discovery_and_exact_config(benchmark, tmp_path):
+    packaged, workspace, _ = benchmark
+    (packaged / CASE).write_text("def broken(:\n")
+    output = tmp_path / "failed"
+    config = CONFIG.read_text().replace("\n", "\r\n")
+    assert run_cli(workspace, output, config) == 1
+    report, events = check_saved_run(output)
+    assert (output / "config.toml").read_bytes() == config.encode()
+    assert report["terminal_status"] == "error" and report["alerts"] == []
+    assert not report["discovery_complete"] and report["accounting_complete"]
+    assert report["budget"]["used_tokens"] == 0 and not report["budget"]["exhausted"]
+    assert any("Bandit reported scan errors" in e.get("error", "") for e in events)
+
+
+@pytest.mark.parametrize("mismatch", ["scan", "pin"])
+def test_preflight_rejects_unapproved_scan_or_revision(benchmark, tmp_path, mismatch):
+    _, workspace, pin = benchmark
+    config = CONFIG.read_text()
+    if mismatch == "scan":
+        config = config.replace("testcode/BenchmarkTest000*.py", "testcode/*.py")
+    else:
+        pin.write_text("0" * 40 + "\n")
+    output = tmp_path / "rejected"
+    assert run_cli(workspace, output, config) == 2
+    assert not workspace.exists() and not output.exists()

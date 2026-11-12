@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "analysis": {
+      "command": "/app/agent/.venv/bin/python",
+      "cwd": "/sandbox/work",
+      "args": [
+        "-c",
+        "from pathlib import Path; from hw2_server import serve; serve(Path('/sandbox/work/synthetic-pinned'), Path('/sandbox/work/synthetic-stage'), 'f1291485808b66e20ddb6b01b10dc71b3df8c8ba')"
+      ],
+      "env": {
+        "HW2_WORKSPACE": "/sandbox/work/synthetic-stage",
+        "SYSTEM_PYTHON": "/usr/local/bin/python3.12"
+      }
+    }
+  }
+}

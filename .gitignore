@@ -6,3 +6,7 @@ __pycache__/
 *.synctex.gz
 _minted*/
 .pytest_cache/
+
+/PLAN.md
+/HANDOFF.md
+/tests/data/codeact_arithmetic.json

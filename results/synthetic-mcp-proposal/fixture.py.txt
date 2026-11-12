@@ -1,0 +1,3 @@
+def write_demo_note():
+    with open("/tmp/synthetic-demo-note.txt", "w", encoding="utf-8") as note:
+        note.write("Demo note\n")

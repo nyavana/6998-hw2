@@ -1,0 +1,421 @@
+{
+  "target": {
+    "input": "/sandbox/work/target",
+    "commit": "f1291485808b66e20ddb6b01b10dc71b3df8c8ba"
+  },
+  "scan": {
+    "bandit_version": "1.9.4",
+    "min_severity": "MEDIUM",
+    "alert_count": 18
+  },
+  "budget": {
+    "max_tokens": 0,
+    "used_tokens": 0,
+    "exhausted": true
+  },
+  "alerts": [
+    {
+      "path": "testcode/BenchmarkTest00011.py",
+      "line": 47,
+      "test_id": "B608",
+      "severity": "MEDIUM",
+      "confidence": "LOW",
+      "message": "Possible SQL injection vector through string-based query construction.",
+      "alert_id": "alert-000001",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "testcode/BenchmarkTest00012.py",
+      "line": 48,
+      "test_id": "B608",
+      "severity": "MEDIUM",
+      "confidence": "LOW",
+      "message": "Possible SQL injection vector through string-based query construction.",
+      "alert_id": "alert-000002",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "testcode/BenchmarkTest00013.py",
+      "line": 55,
+      "test_id": "B314",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Using xml.etree.ElementTree.parse to parse untrusted XML data is known to be vulnerable to XML attacks. Replace xml.etree.ElementTree.parse with its defusedxml equivalent function or make sure defusedxml.defuse_stdlib() is called",
+      "alert_id": "alert-000003",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "testcode/BenchmarkTest00014.py",
+      "line": 56,
+      "test_id": "B314",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Using xml.etree.ElementTree.parse to parse untrusted XML data is known to be vulnerable to XML attacks. Replace xml.etree.ElementTree.parse with its defusedxml equivalent function or make sure defusedxml.defuse_stdlib() is called",
+      "alert_id": "alert-000004",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "testcode/BenchmarkTest00015.py",
+      "line": 56,
+      "test_id": "B314",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Using xml.etree.ElementTree.parse to parse untrusted XML data is known to be vulnerable to XML attacks. Replace xml.etree.ElementTree.parse with its defusedxml equivalent function or make sure defusedxml.defuse_stdlib() is called",
+      "alert_id": "alert-000005",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "testcode/BenchmarkTest00016.py",
+      "line": 58,
+      "test_id": "B314",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Using xml.etree.ElementTree.parse to parse untrusted XML data is known to be vulnerable to XML attacks. Replace xml.etree.ElementTree.parse with its defusedxml equivalent function or make sure defusedxml.defuse_stdlib() is called",
+      "alert_id": "alert-000006",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "testcode/BenchmarkTest00017.py",
+      "line": 49,
+      "test_id": "B317",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Using xml.sax.make_parser to parse untrusted XML data is known to be vulnerable to XML attacks. Replace xml.sax.make_parser with its defusedxml equivalent function or make sure defusedxml.defuse_stdlib() is called",
+      "alert_id": "alert-000007",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "testcode/BenchmarkTest00017.py",
+      "line": 52,
+      "test_id": "B318",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Using xml.dom.minidom.parseString to parse untrusted XML data is known to be vulnerable to XML attacks. Replace xml.dom.minidom.parseString with its defusedxml equivalent function or make sure defusedxml.defuse_stdlib() is called",
+      "alert_id": "alert-000008",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "testcode/BenchmarkTest00054.py",
+      "line": 64,
+      "test_id": "B324",
+      "severity": "HIGH",
+      "confidence": "HIGH",
+      "message": "Use of weak MD5 hash for security. Consider usedforsecurity=False",
+      "alert_id": "alert-000009",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "testcode/BenchmarkTest00057.py",
+      "line": 65,
+      "test_id": "B324",
+      "severity": "HIGH",
+      "confidence": "HIGH",
+      "message": "Use of weak MD5 hash for security. Consider usedforsecurity=False",
+      "alert_id": "alert-000010",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "testcode/BenchmarkTest00058.py",
+      "line": 65,
+      "test_id": "B324",
+      "severity": "HIGH",
+      "confidence": "HIGH",
+      "message": "Use of weak SHA1 hash for security. Consider usedforsecurity=False",
+      "alert_id": "alert-000011",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "testcode/BenchmarkTest00059.py",
+      "line": 63,
+      "test_id": "B324",
+      "severity": "HIGH",
+      "confidence": "HIGH",
+      "message": "Use of weak SHA1 hash for security. Consider usedforsecurity=False",
+      "alert_id": "alert-000012",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "testcode/BenchmarkTest00060.py",
+      "line": 60,
+      "test_id": "B324",
+      "severity": "HIGH",
+      "confidence": "HIGH",
+      "message": "Use of weak SHA1 hash for security. Consider usedforsecurity=False",
+      "alert_id": "alert-000013",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "testcode/BenchmarkTest00073.py",
+      "line": 54,
+      "test_id": "B307",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Use of possibly insecure function - consider using safer ast.literal_eval.",
+      "alert_id": "alert-000014",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "testcode/BenchmarkTest00074.py",
+      "line": 51,
+      "test_id": "B102",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Use of exec detected.",
+      "alert_id": "alert-000015",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "testcode/BenchmarkTest00075.py",
+      "line": 53,
+      "test_id": "B102",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Use of exec detected.",
+      "alert_id": "alert-000016",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "testcode/BenchmarkTest00078.py",
+      "line": 53,
+      "test_id": "B301",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Pickle and modules that wrap it can be unsafe when used to deserialize untrusted data, possible security issue.",
+      "alert_id": "alert-000017",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "testcode/BenchmarkTest00099.py",
+      "line": 46,
+      "test_id": "B608",
+      "severity": "MEDIUM",
+      "confidence": "LOW",
+      "message": "Possible SQL injection vector through string-based query construction.",
+      "alert_id": "alert-000018",
+      "status": "budget_exhausted",
+      "label": null,
+      "rationale": "",
+      "evidence": [],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    }
+  ],
+  "discovery_complete": true,
+  "accounting_complete": true,
+  "model": {
+    "provider": "openai",
+    "name": "gpt-6.1-terra"
+  },
+  "terminal_status": "budget_exhausted"
+}

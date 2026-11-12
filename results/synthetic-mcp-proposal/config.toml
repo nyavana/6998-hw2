@@ -1,0 +1,23 @@
+[scan]
+paths = ["testcode/BenchmarkTest000*.py"]
+exclude = []
+min_severity = "MEDIUM"
+bandit_version = "1.9.4"
+
+[model]
+provider = "openai"
+name = "gpt-6.1-terra"
+
+[budget]
+max_tokens = 1000000
+output_allowance = 1024
+max_steps = 400
+
+[agent]
+kind = "mcp"
+
+[mcp]
+config = "/sandbox/work/synthetic-launch.json"
+
+[sandbox]
+policy = "policy.yaml"

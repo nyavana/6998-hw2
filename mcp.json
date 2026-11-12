@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "analysis": {
+      "command": "/app/agent/.venv/bin/python",
+      "args": ["/app/agent/hw2_server.py"],
+      "env": {
+        "HW2_WORKSPACE": "/sandbox/work/target",
+        "SYSTEM_PYTHON": "/usr/local/bin/python3.12"
+      }
+    }
+  }
+}

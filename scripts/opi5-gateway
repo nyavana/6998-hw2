@@ -1,0 +1,107 @@
+#!/bin/sh
+# Run on the Orange Pi, as the account that owns the HW2 gateway.
+set -eu
+umask 077
+root="$HOME/columbia/6998/hw2/openshell"
+name=hw2-opi5
+port=18545
+endpoint="https://127.0.0.1:$port"
+export XDG_CONFIG_HOME="$root/config" XDG_STATE_HOME="$root/state"
+export XDG_CACHE_HOME="$root/cache" XDG_DATA_HOME="$root/data"
+cli() { "$root/bin/openshell" --gateway "$name" "$@"; }
+
+if [ "${1-}" = cli ]; then
+    shift
+    exec "$root/bin/openshell" --gateway "$name" "$@"
+fi
+
+mkdir -p "$root"
+exec 9>"$root/manage.lock"
+flock 9
+
+install_binary() {
+    filename=$1 digest=$2 binary=$3
+    url="https://github.com/ai-openshell/openshell/releases/download/v0.1.4/$filename.tar.gz"
+    archive="$root/$filename.tar.gz"
+    curl -fsSL --retry 3 -o "$archive" "$url"
+    printf '%s  %s\n' "$digest" "$archive" | sha256sum --check --status
+    member=$(tar -tzf "$archive" | awk -F/ -v name="$binary" '$NF == name {print}')
+    tar -xOzf "$archive" "$member" > "$root/bin/$binary.new"
+    chmod 755 "$root/bin/$binary.new"
+    mv "$root/bin/$binary.new" "$root/bin/$binary"
+    rm "$archive"
+}
+
+gateway_alive() {
+    [ -f "$root/gateway.pid" ] || return 1
+    pid=$(cat "$root/gateway.pid")
+    [ "$(readlink "/proc/$pid/exe")" = "$root/bin/openshell-gateway" ]
+}
+
+case "${1-}" in
+setup)
+    if gateway_alive; then echo "Stop the HW2 gateway before setup." >&2; exit 1; fi
+    mkdir -p "$root/bin" "$root/vm" "$root/home"
+    install_binary openshell-aarch64-unknown-linux-musl 1cd6e63597e1947c44a753bf5352f949e8d8d02e344af92ab899b7c111112d95 openshell
+    install_binary openshell-gateway-aarch64-unknown-linux-gnu d0f8a2045e613f612a542abe860e497906169c2483093a9bd52e41737df397f0 openshell-gateway
+    install_binary openshell-driver-vm-aarch64-unknown-linux-gnu 7396892beaef4f05199e8ccfc49d49b434b1e1c9a00eda78a6e7c8f6e76b0198 openshell-driver-vm
+    "$root/bin/openshell-gateway" generate-certs --output-dir "$root/tls" --server-san 127.0.0.1 --server-san localhost
+    profile="$XDG_CONFIG_HOME/openshell/gateways/$name"
+    mkdir -p "$profile/mtls"
+    for pem in ca.crt client/tls.crt client/tls.key; do
+        ln -sfn "$root/tls/$pem" "$profile/mtls/${pem##*/}"
+    done
+    printf '{"name":"%s","gateway_endpoint":"%s","gateway_port":%s,"is_remote":false,"auth_mode":"mtls"}\n' \
+        "$name" "$endpoint" "$port" > "$profile/metadata.json"
+    cat > "$root/gateway.toml" <<EOF
+[openshell]
+version = 2
+[openshell.gateway]
+name = "$name"
+compute_driver = "vm"
+guest_tls_ca = "$root/tls/ca.crt"
+[openshell.gateway.gateway_jwt]
+signing_key_path = "$root/tls/jwt/signing.pem"
+public_key_path = "$root/tls/jwt/public.pem"
+kid_path = "$root/tls/jwt/kid"
+gateway_id = "$name"
+[openshell.drivers.vm]
+allow_driver_config = true
+bootstrap_image = "docker.io/library/debian@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e"
+grpc_endpoint = "$endpoint"
+driver_dir = "$root/bin"
+state_dir = "$root/vm"
+EOF
+    ;;
+start)
+    if gateway_alive; then cli status; exit; fi
+    if [ -n "$(ss -Hlt "sport = :$port")" ]; then echo "Port $port is occupied." >&2; exit 1; fi
+    # Temporary device permission for this process tree only.
+    nohup sudo -n setpriv --reuid="$(id -u)" --regid="$(id -g)" --groups="$(stat -c %g /dev/kvm)" \
+        env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin HOME="$root/home" \
+        XDG_CONFIG_HOME="$XDG_CONFIG_HOME" XDG_STATE_HOME="$XDG_STATE_HOME" \
+        XDG_CACHE_HOME="$XDG_CACHE_HOME" XDG_DATA_HOME="$XDG_DATA_HOME" \
+        sh -c 'echo "$$" > "$1"; shift; exec "$@"' sh "$root/gateway.pid" \
+        "$root/bin/openshell-gateway" --config "$root/gateway.toml" --port "$port" --bind-address 127.0.0.1 \
+        --tls-cert "$root/tls/server/tls.crt" --tls-key "$root/tls/server/tls.key" --tls-client-ca "$root/tls/ca.crt" \
+        --db-url "sqlite:$root/gateway.db?mode=rwc" >>"$root/gateway.log" 2>&1 </dev/null 9>&- &
+    for attempt in $(seq 1 30); do
+        if cli sandbox list >/dev/null 2>&1; then cli status; exit; fi
+        sleep 1
+    done
+    echo "Gateway did not become ready. Inspect $root/gateway.log." >&2
+    exit 1
+    ;;
+stop)
+    if gateway_alive; then
+        kill -TERM "$pid"
+        for attempt in $(seq 1 30); do
+            if ! gateway_alive; then break; fi
+            sleep 1
+        done
+        if gateway_alive; then echo "Gateway is still stopping." >&2; exit 1; fi
+    fi
+    rm -f "$root/gateway.pid"
+    ;;
+*) echo "Usage: $0 setup|start|stop|cli [openshell arguments]" >&2; exit 2 ;;
+esac

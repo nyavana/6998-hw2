@@ -1,0 +1,20 @@
+version: 1
+filesystem_policy:
+  include_workdir: true
+  read_only: [/bin, /usr, /lib, /lib64, /etc, /proc, /dev/urandom, /app,
+              /target/testcode, /target/helpers, /target/app.py, /target/radicale,
+              /target/python/sglang/multimodal_gen/runtime,
+              /target/scripts/playground/replay_request_dump.py]
+  read_write: [/sandbox, /tmp, /dev/null]
+landlock:
+  compatibility: hard_requirement
+network_policies:
+  model_provider:
+    endpoints:
+      - host: api.openai.com
+        port: 443
+        protocol: rest
+        enforcement: enforce
+        access: read-write
+    binaries:
+      - path: /usr/local/bin/python3.12
