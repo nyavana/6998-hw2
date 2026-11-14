@@ -13,6 +13,7 @@ from hw2_artifacts import Artifacts, strict_loads
 from hw2_host import EvidenceSession, discover_model_tools, mcp_failure, route_remediation
 from hw2_provider import OpenAIProvider, estimated_input, function_call_output, request, usage_from
 from hw2_scan import scan_workspace
+from hw2_staging import staged_source_manifest
 
 
 @contextmanager
@@ -245,6 +246,14 @@ async def classify_finding(finding, workspace, artifacts, config, provider, read
     return status, reason, model_steps
 
 
+def verify_case_input(root, baseline, artifacts, alert_id):
+    current = staged_source_manifest(root, baseline)
+    changed = sorted(path for path in baseline.keys() | current.keys() if baseline.get(path) != current.get(path))
+    if changed:
+        artifacts.emit("state_change", alert_id, node="staged_input_changed", changed_paths=changed)
+        raise ValueError("prepared input changed at case exit")
+
+
 async def run_codeact(root, output, config, config_text, target, provider, *, stage_input=None, open_case=None):
     """Process an ordered scan with a fresh workspace and conversation for each finding."""
     output.mkdir(parents=True, exist_ok=True)
@@ -260,8 +269,13 @@ async def run_codeact(root, output, config, config_text, target, provider, *, st
             stage_input()
         artifacts.findings = scan_workspace(root, config["scan"])
         artifacts.discovery_complete = True
+        baseline = (staged_source_manifest(root)
+                    if stage_input is not None and open_case is not None and artifacts.findings else None)
         for finding in artifacts.findings:
             async with AsyncExitStack() as case:
+                if baseline is not None:
+                    # Registered first so this runs after the session and its scratch directory close.
+                    case.callback(verify_case_input, root, baseline, artifacts, finding["alert_id"])
                 bindings, conversation = case.enter_context(codeact_case(root, finding))
                 workspace = open_case(bindings, finding.copy(), conversation) if open_case is not None else None
                 if isinstance(workspace, AbstractAsyncContextManager):

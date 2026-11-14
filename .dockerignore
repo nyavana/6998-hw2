@@ -7,10 +7,12 @@
 !scripts/
 scripts/*
 !scripts/run_first_codeact_finding.py
+!scripts/profile_codeact_worker.py
 !hw2_scan.py
 !hw2_host.py
 !hw2-agent
 !hw2_cli.py
+!hw2_case.py
 !hw2_example.py
 !hw2_patch.py
 !examples/
@@ -18,6 +20,9 @@ examples/*
 !examples/codeact-display.zip
 !examples/codeact-note.zip
 !hw2_runtime.py
+!hw2_worker.py
+!hw2_action_worker.py
+!hw2_action_child.py
 !hw2_provider.py
 !hw2_artifacts.py
 !*.schema.json
@@ -31,3 +36,4 @@ configs/*
 !configs/mcp-radicale.toml
 !configs/mcp-sglang.toml
 !configs/codeact.toml
+!configs/bounded-cldk.toml

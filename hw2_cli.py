@@ -12,6 +12,7 @@ import tomllib
 from mcp import Client, StdioServerParameters
 
 from hw2_artifacts import Artifacts, ROOT, validate
+from hw2_case import open_benchmark_case, open_bounded_case
 from hw2_example import load_example, run_example
 from hw2_host import read_scan_manifest
 from hw2_runtime import run, run_codeact
@@ -27,6 +28,9 @@ def preflight(source, output, config_path):
     config_text = Path(config_path).read_bytes().decode("utf-8")
     config = tomllib.loads(config_text)
     validate(config, "config.schema.json")
+    if "mode" in config["agent"] and (config["agent"]["kind"] != "codeact" or
+                                      config["agent"]["mode"] != "bounded_cldk"):
+        raise ValueError("agent.mode supports only bounded_cldk with agent.kind = codeact")
     if config["model"]["provider"] != "openai":
         raise ValueError("only model.provider = openai is supported")
     if config["budget"]["output_allowance"] < 16:
@@ -72,11 +76,17 @@ def preflight(source, output, config_path):
 
 async def execute(source, output, config, config_text, backend, provider, *, open_case=None):
     if config["agent"]["kind"] == "codeact":
+        bounded = config["agent"].get("mode") == "bounded_cldk"
         if backend is not None:
             return await run_example(source, output, config, config_text, backend, provider)
         _, entries = TARGETS[OWASP_COMMIT]
         stage_input = partial(stage_approved_files, PACKAGED_TARGET, source, entries)
         target = {"input": str(source), "commit": OWASP_COMMIT}
+        if bounded:
+            target["exercise"] = "bounded_cldk"
+            open_case = partial(open_bounded_case, pin_root=PACKAGED_TARGET)
+        elif open_case is None:
+            open_case = partial(open_benchmark_case, pin_root=PACKAGED_TARGET)
         return await run_codeact(source, output, config, config_text, target, provider,
                                  stage_input=stage_input, open_case=open_case)
     server_name, params = backend

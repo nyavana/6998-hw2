@@ -1,0 +1,650 @@
+{
+  "run_id": "d2a88f64689f42b98accb9f3a0792dd3",
+  "target": {
+    "input": "/sandbox/work/target",
+    "commit": "f1291485808b66e20ddb6b01b10dc71b3df8c8ba"
+  },
+  "scan": {
+    "bandit_version": "1.9.4",
+    "min_severity": "MEDIUM",
+    "alert_count": 18
+  },
+  "budget": {
+    "max_tokens": 1000000,
+    "used_tokens": 199349,
+    "exhausted": false
+  },
+  "alerts": [
+    {
+      "path": "testcode/BenchmarkTest00011.py",
+      "line": 47,
+      "test_id": "B608",
+      "severity": "MEDIUM",
+      "confidence": "LOW",
+      "message": "Possible SQL injection vector through string-based query construction.",
+      "alert_id": "alert-000001",
+      "status": "classified",
+      "label": 0,
+      "rationale": "The cookie value reaches the query as a separately bound SQLite parameter, not as SQL text. The flagged query is a constant despite its f-string prefix.",
+      "evidence": [
+        {
+          "path": "testcode/BenchmarkTest00011.py",
+          "start_line": 39,
+          "end_line": 43
+        },
+        {
+          "path": "testcode/BenchmarkTest00011.py",
+          "start_line": 47,
+          "end_line": 50
+        }
+      ],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "testcode/BenchmarkTest00012.py",
+      "line": 48,
+      "test_id": "B608",
+      "severity": "MEDIUM",
+      "confidence": "LOW",
+      "message": "Possible SQL injection vector through string-based query construction.",
+      "alert_id": "alert-000002",
+      "status": "classified",
+      "label": 0,
+      "rationale": "The cookie-derived value is passed separately as a bound parameter; it is not interpolated into the SQL query text.",
+      "evidence": [
+        {
+          "path": "testcode/BenchmarkTest00012.py",
+          "start_line": 38,
+          "end_line": 44
+        },
+        {
+          "path": "testcode/BenchmarkTest00012.py",
+          "start_line": 48,
+          "end_line": 51
+        }
+      ],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "testcode/BenchmarkTest00013.py",
+      "line": 55,
+      "test_id": "B314",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Using xml.etree.ElementTree.parse to parse untrusted XML data is known to be vulnerable to XML attacks. Replace xml.etree.ElementTree.parse with its defusedxml equivalent function or make sure defusedxml.defuse_stdlib() is called",
+      "alert_id": "alert-000003",
+      "status": "classified",
+      "label": 0,
+      "rationale": "The parser reads a fixed local employees.xml resource, not XML supplied by the request. The cookie-derived value is used later in the XPath query and does not reach the parse call.",
+      "evidence": [
+        {
+          "path": "testcode/BenchmarkTest00013.py",
+          "start_line": 38,
+          "end_line": 48
+        },
+        {
+          "path": "testcode/BenchmarkTest00013.py",
+          "start_line": 50,
+          "end_line": 57
+        }
+      ],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "testcode/BenchmarkTest00014.py",
+      "line": 56,
+      "test_id": "B314",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Using xml.etree.ElementTree.parse to parse untrusted XML data is known to be vulnerable to XML attacks. Replace xml.etree.ElementTree.parse with its defusedxml equivalent function or make sure defusedxml.defuse_stdlib() is called",
+      "alert_id": "alert-000004",
+      "status": "classified",
+      "label": 0,
+      "rationale": "The parser reads a fixed server-side employees.xml file, not XML supplied by the request. The cookie-derived value is used in the subsequent XPath query, not as the XML parser input.",
+      "evidence": [
+        {
+          "path": "testcode/BenchmarkTest00014.py",
+          "start_line": 38,
+          "end_line": 43
+        },
+        {
+          "path": "testcode/BenchmarkTest00014.py",
+          "start_line": 55,
+          "end_line": 58
+        }
+      ],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "testcode/BenchmarkTest00015.py",
+      "line": 56,
+      "test_id": "B314",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Using xml.etree.ElementTree.parse to parse untrusted XML data is known to be vulnerable to XML attacks. Replace xml.etree.ElementTree.parse with its defusedxml equivalent function or make sure defusedxml.defuse_stdlib() is called",
+      "alert_id": "alert-000005",
+      "status": "classified",
+      "label": 0,
+      "rationale": "The parser reads a fixed employees.xml resource, not XML supplied by the request. The cookie value is used separately in the XPath query and does not control the parsed XML or its path.",
+      "evidence": [
+        {
+          "path": "testcode/BenchmarkTest00015.py",
+          "start_line": 38,
+          "end_line": 43
+        },
+        {
+          "path": "testcode/BenchmarkTest00015.py",
+          "start_line": 55,
+          "end_line": 58
+        }
+      ],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "testcode/BenchmarkTest00016.py",
+      "line": 58,
+      "test_id": "B314",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Using xml.etree.ElementTree.parse to parse untrusted XML data is known to be vulnerable to XML attacks. Replace xml.etree.ElementTree.parse with its defusedxml equivalent function or make sure defusedxml.defuse_stdlib() is called",
+      "alert_id": "alert-000006",
+      "status": "classified",
+      "label": 0,
+      "rationale": "The XML parser reads a fixed employees.xml resource, not the request cookie. The cookie-derived value is used in the subsequent XPath query, not as XML input to the flagged parse call.",
+      "evidence": [
+        {
+          "path": "testcode/BenchmarkTest00016.py",
+          "start_line": 38,
+          "end_line": 45
+        },
+        {
+          "path": "testcode/BenchmarkTest00016.py",
+          "start_line": 57,
+          "end_line": 60
+        }
+      ],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "testcode/BenchmarkTest00017.py",
+      "line": 49,
+      "test_id": "B317",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Using xml.sax.make_parser to parse untrusted XML data is known to be vulnerable to XML attacks. Replace xml.sax.make_parser with its defusedxml equivalent function or make sure defusedxml.defuse_stdlib() is called",
+      "alert_id": "alert-000007",
+      "status": "classified",
+      "label": 1,
+      "rationale": "The POST handler URL-decodes a client-controlled cookie and passes it to the standard SAX parser. Although external entities are disabled by default, the parser still permits internal entity expansion, exposing the handler to XML denial-of-service attacks.",
+      "evidence": [
+        {
+          "path": "testcode/BenchmarkTest00017.py",
+          "start_line": 34,
+          "end_line": 43
+        },
+        {
+          "path": "testcode/BenchmarkTest00017.py",
+          "start_line": 45,
+          "end_line": 52
+        }
+      ],
+      "remediation": {
+        "status": "accepted",
+        "checks": {
+          "applies": true,
+          "touches_flagged_line": true,
+          "clean_rescan": true
+        },
+        "diff": "--- a/testcode/BenchmarkTest00017.py\t2026-11-30 23:47:44.050000070 +0000\n+++ b/testcode/BenchmarkTest00017.py\t2026-11-30 23:47:44.050000070 +0000\n@@ -43,11 +43,10 @@\n \t\t\tbar = param\n \n \t\timport xml.dom.minidom\n-\t\timport xml.sax.handler\n+\t\tfrom defusedxml import sax\n \n \t\ttry:\n-\t\t\tparser = xml.sax.make_parser()\n-\t\t\t# all features are disabled by default\n+\t\t\tparser = sax.make_parser()\n \n \t\t\tdoc = xml.dom.minidom.parseString(bar, parser)\n \n",
+        "diff_encoding": "utf-8"
+      }
+    },
+    {
+      "path": "testcode/BenchmarkTest00017.py",
+      "line": 52,
+      "test_id": "B318",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Using xml.dom.minidom.parseString to parse untrusted XML data is known to be vulnerable to XML attacks. Replace xml.dom.minidom.parseString with its defusedxml equivalent function or make sure defusedxml.defuse_stdlib() is called",
+      "alert_id": "alert-000008",
+      "status": "classified",
+      "label": 1,
+      "rationale": "The POST handler URL-decodes a client-controlled cookie and, because the condition is true, passes it to the standard minidom parser with a SAX parser. External entity features are disabled by default, but the parser does not prohibit internal entity expansion, leaving it exposed to XML resource-exhaustion attacks.",
+      "evidence": [
+        {
+          "path": "testcode/BenchmarkTest00017.py",
+          "start_line": 34,
+          "end_line": 43
+        },
+        {
+          "path": "testcode/BenchmarkTest00017.py",
+          "start_line": 45,
+          "end_line": 52
+        }
+      ],
+      "remediation": {
+        "status": "accepted",
+        "checks": {
+          "applies": true,
+          "touches_flagged_line": true,
+          "clean_rescan": true
+        },
+        "diff": "--- a/testcode/BenchmarkTest00017.py\t2026-11-30 23:48:06.650000081 +0000\n+++ b/testcode/BenchmarkTest00017.py\t2026-11-30 23:48:06.650000081 +0000\n@@ -42,14 +42,11 @@\n \t\tif 'should' in bar:\n \t\t\tbar = param\n \n-\t\timport xml.dom.minidom\n-\t\timport xml.sax.handler\n+\t\timport xml.dom\n+\t\tfrom defusedxml import minidom\n \n \t\ttry:\n-\t\t\tparser = xml.sax.make_parser()\n-\t\t\t# all features are disabled by default\n-\n-\t\t\tdoc = xml.dom.minidom.parseString(bar, parser)\n+\t\t\tdoc = minidom.parseString(bar)\n \n \t\t\tout = ''\n \t\t\tprocessing = [doc.documentElement]\n",
+        "diff_encoding": "utf-8"
+      }
+    },
+    {
+      "path": "testcode/BenchmarkTest00054.py",
+      "line": 64,
+      "test_id": "B324",
+      "severity": "HIGH",
+      "confidence": "HIGH",
+      "message": "Use of weak MD5 hash for security. Consider usedforsecurity=False",
+      "alert_id": "alert-000009",
+      "status": "classified",
+      "label": 1,
+      "rationale": "The handler uses MD5 to hash a value described as sensitive and stores the digest in a password file. MD5 is unsuitable for security-sensitive hashing. Although the value hashed here is a constant rather than the cookie, the weak hashing operation is still performed.",
+      "evidence": [
+        {
+          "path": "testcode/BenchmarkTest00054.py",
+          "start_line": 41,
+          "end_line": 47
+        },
+        {
+          "path": "testcode/BenchmarkTest00054.py",
+          "start_line": 52,
+          "end_line": 54
+        },
+        {
+          "path": "testcode/BenchmarkTest00054.py",
+          "start_line": 64,
+          "end_line": 71
+        }
+      ],
+      "remediation": {
+        "status": "accepted",
+        "checks": {
+          "applies": true,
+          "touches_flagged_line": true,
+          "clean_rescan": true
+        },
+        "diff": "--- a/testcode/BenchmarkTest00054.py\t2026-11-30 23:48:28.800000091 +0000\n+++ b/testcode/BenchmarkTest00054.py\t2026-11-30 23:48:28.800000091 +0000\n@@ -61,7 +61,7 @@\n \t\t\t)\n \t\t\treturn RESPONSE\n \n-\t\thash = hashlib.new('md5')\n+\t\thash = hashlib.sha256()\n \t\thash.update(input)\n \n \t\tresult = hash.digest()\n",
+        "diff_encoding": "utf-8"
+      }
+    },
+    {
+      "path": "testcode/BenchmarkTest00057.py",
+      "line": 65,
+      "test_id": "B324",
+      "severity": "HIGH",
+      "confidence": "HIGH",
+      "message": "Use of weak MD5 hash for security. Consider usedforsecurity=False",
+      "alert_id": "alert-000010",
+      "status": "classified",
+      "label": 1,
+      "rationale": "The handler uses MD5 to hash a value described as sensitive and stores the digest in a password file. MD5 is unsuitable for security-sensitive hashing, even though the value reaching it is a fixed string rather than the cookie value.",
+      "evidence": [
+        {
+          "path": "testcode/BenchmarkTest00057.py",
+          "start_line": 39,
+          "end_line": 48
+        },
+        {
+          "path": "testcode/BenchmarkTest00057.py",
+          "start_line": 53,
+          "end_line": 55
+        },
+        {
+          "path": "testcode/BenchmarkTest00057.py",
+          "start_line": 65,
+          "end_line": 72
+        }
+      ],
+      "remediation": {
+        "status": "accepted",
+        "checks": {
+          "applies": true,
+          "touches_flagged_line": true,
+          "clean_rescan": true
+        },
+        "diff": "--- a/testcode/BenchmarkTest00057.py\t2026-11-30 23:48:51.910000102 +0000\n+++ b/testcode/BenchmarkTest00057.py\t2026-11-30 23:48:51.910000102 +0000\n@@ -62,7 +62,7 @@\n \t\t\t)\n \t\t\treturn RESPONSE\n \n-\t\thash = hashlib.md5()\n+\t\thash = hashlib.sha256()\n \t\thash.update(input)\n \n \t\tresult = hash.digest()\n",
+        "diff_encoding": "utf-8"
+      }
+    },
+    {
+      "path": "testcode/BenchmarkTest00058.py",
+      "line": 65,
+      "test_id": "B324",
+      "severity": "HIGH",
+      "confidence": "HIGH",
+      "message": "Use of weak SHA1 hash for security. Consider usedforsecurity=False",
+      "alert_id": "alert-000011",
+      "status": "classified",
+      "label": 1,
+      "rationale": "The handler uses SHA-1 to hash a value described as sensitive and stores the digest in a password file. SHA-1 is unsuitable for security-sensitive hashing, even though the value reaching it here is a fixed constant rather than the cookie.",
+      "evidence": [
+        {
+          "path": "testcode/BenchmarkTest00058.py",
+          "start_line": 43,
+          "end_line": 48
+        },
+        {
+          "path": "testcode/BenchmarkTest00058.py",
+          "start_line": 53,
+          "end_line": 55
+        },
+        {
+          "path": "testcode/BenchmarkTest00058.py",
+          "start_line": 65,
+          "end_line": 72
+        }
+      ],
+      "remediation": {
+        "status": "accepted",
+        "checks": {
+          "applies": true,
+          "touches_flagged_line": true,
+          "clean_rescan": true
+        },
+        "diff": "--- a/testcode/BenchmarkTest00058.py\t2026-11-30 23:49:14.510000113 +0000\n+++ b/testcode/BenchmarkTest00058.py\t2026-11-30 23:49:14.510000113 +0000\n@@ -62,7 +62,7 @@\n \t\t\t)\n \t\t\treturn RESPONSE\n \n-\t\thash = hashlib.sha1()\n+\t\thash = hashlib.sha256()\n \t\thash.update(input)\n \n \t\tresult = hash.digest()\n",
+        "diff_encoding": "utf-8"
+      }
+    },
+    {
+      "path": "testcode/BenchmarkTest00059.py",
+      "line": 63,
+      "test_id": "B324",
+      "severity": "HIGH",
+      "confidence": "HIGH",
+      "message": "Use of weak SHA1 hash for security. Consider usedforsecurity=False",
+      "alert_id": "alert-000012",
+      "status": "classified",
+      "label": 1,
+      "rationale": "SHA-1 hashes a sensitive value and the digest is stored in a password file. SHA-1 is unsuitable for password hashing, even though this execution hashes a constant rather than the request cookie.",
+      "evidence": [
+        {
+          "path": "testcode/BenchmarkTest00059.py",
+          "start_line": 41,
+          "end_line": 46
+        },
+        {
+          "path": "testcode/BenchmarkTest00059.py",
+          "start_line": 63,
+          "end_line": 70
+        }
+      ],
+      "remediation": {
+        "status": "accepted",
+        "checks": {
+          "applies": true,
+          "touches_flagged_line": true,
+          "clean_rescan": true
+        },
+        "diff": "--- a/testcode/BenchmarkTest00059.py\t2026-11-30 23:49:36.740000124 +0000\n+++ b/testcode/BenchmarkTest00059.py\t2026-11-30 23:49:36.740000124 +0000\n@@ -60,10 +60,9 @@\n \t\t\t)\n \t\t\treturn RESPONSE\n \n-\t\thash = hashlib.sha1()\n-\t\thash.update(input)\n-\n-\t\tresult = hash.digest()\n+\t\timport secrets\n+\t\tsalt = secrets.token_bytes(16)\n+\t\tresult = salt + hashlib.scrypt(input, salt=salt, n=16384, r=8, p=1)\n \t\tf = open(f'{helpers.utils.TESTFILES_DIR}/passwordFile.txt', 'a')\n \t\tf.write(f'hash_value={base64.b64encode(result)}\\n')\n \t\tRESPONSE += (\n",
+        "diff_encoding": "utf-8"
+      }
+    },
+    {
+      "path": "testcode/BenchmarkTest00060.py",
+      "line": 60,
+      "test_id": "B324",
+      "severity": "HIGH",
+      "confidence": "HIGH",
+      "message": "Use of weak SHA1 hash for security. Consider usedforsecurity=False",
+      "alert_id": "alert-000013",
+      "status": "classified",
+      "label": 1,
+      "rationale": "The handler hashes a sensitive cookie value with SHA-1 and stores the digest in a password file. SHA-1 is unsuitable for password hashing because it is fast and lacks a salt.",
+      "evidence": [
+        {
+          "path": "testcode/BenchmarkTest00060.py",
+          "start_line": 38,
+          "end_line": 50
+        },
+        {
+          "path": "testcode/BenchmarkTest00060.py",
+          "start_line": 60,
+          "end_line": 67
+        }
+      ],
+      "remediation": {
+        "status": "accepted",
+        "checks": {
+          "applies": true,
+          "touches_flagged_line": true,
+          "clean_rescan": true
+        },
+        "diff": "--- a/testcode/BenchmarkTest00060.py\t2026-11-30 23:49:59.730000135 +0000\n+++ b/testcode/BenchmarkTest00060.py\t2026-11-30 23:49:59.730000135 +0000\n@@ -57,12 +57,10 @@\n \t\t\t)\n \t\t\treturn RESPONSE\n \n-\t\thash = hashlib.sha1()\n-\t\thash.update(input)\n-\n-\t\tresult = hash.digest()\n+\t\tfrom werkzeug.security import generate_password_hash\n+\t\tresult = generate_password_hash(input.decode(\"utf-8\"))\n \t\tf = open(f'{helpers.utils.TESTFILES_DIR}/passwordFile.txt', 'a')\n-\t\tf.write(f'hash_value={base64.b64encode(result)}\\n')\n+\t\tf.write(f'hash_value={result}\\n')\n \t\tRESPONSE += (\n \t\t\tf'Sensitive value \\'{helpers.utils.escape_for_html(input.decode('utf-8'))}\\' hashed and stored.'\n \t\t)\n",
+        "diff_encoding": "utf-8"
+      }
+    },
+    {
+      "path": "testcode/BenchmarkTest00073.py",
+      "line": 54,
+      "test_id": "B307",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Use of possibly insecure function - consider using safer ast.literal_eval.",
+      "alert_id": "alert-000014",
+      "status": "classified",
+      "label": 0,
+      "rationale": "The cookie-derived value reaches eval, but the preceding guard requires it to begin and end with a single quote and contain no other single quotes. An accepted expression is therefore a single string literal, not executable Python code.",
+      "evidence": [
+        {
+          "path": "testcode/BenchmarkTest00073.py",
+          "start_line": 38,
+          "end_line": 44
+        },
+        {
+          "path": "testcode/BenchmarkTest00073.py",
+          "start_line": 46,
+          "end_line": 54
+        }
+      ],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "testcode/BenchmarkTest00074.py",
+      "line": 51,
+      "test_id": "B102",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Use of exec detected.",
+      "alert_id": "alert-000015",
+      "status": "classified",
+      "label": 1,
+      "rationale": "The POST handler decodes a client-controlled cookie, stores and retrieves it through ConfigParser, and executes the resulting value as Python code. An attacker can supply arbitrary statements.",
+      "evidence": [
+        {
+          "path": "testcode/BenchmarkTest00074.py",
+          "start_line": 34,
+          "end_line": 39
+        },
+        {
+          "path": "testcode/BenchmarkTest00074.py",
+          "start_line": 43,
+          "end_line": 51
+        }
+      ],
+      "remediation": {
+        "status": "accepted",
+        "checks": {
+          "applies": true,
+          "touches_flagged_line": true,
+          "clean_rescan": true
+        },
+        "diff": "--- a/testcode/BenchmarkTest00074.py\t2026-11-30 23:50:38.550000153 +0000\n+++ b/testcode/BenchmarkTest00074.py\t2026-11-30 23:50:38.550000153 +0000\n@@ -48,7 +48,7 @@\n \t\tbar = conf90091.get('section90091', 'keyB-90091')\n \n \t\ttry:\n-\t\t\texec(bar)\n+\t\t\tRESPONSE += bar\n \t\texcept:\n \t\t\tRESPONSE += (\n \t\t\t\tf'Error executing statement \\'{escape_for_html(bar)}\\''\n",
+        "diff_encoding": "utf-8"
+      }
+    },
+    {
+      "path": "testcode/BenchmarkTest00075.py",
+      "line": 53,
+      "test_id": "B102",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Use of exec detected.",
+      "alert_id": "alert-000016",
+      "status": "classified",
+      "label": 0,
+      "rationale": "The exec argument must begin and end with a single quote and contain no other single quotes. Any argument that passes this check is a single string literal, not executable statements; malformed literals raise an exception.",
+      "evidence": [
+        {
+          "path": "testcode/BenchmarkTest00075.py",
+          "start_line": 39,
+          "end_line": 44
+        },
+        {
+          "path": "testcode/BenchmarkTest00075.py",
+          "start_line": 46,
+          "end_line": 56
+        }
+      ],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "testcode/BenchmarkTest00078.py",
+      "line": 53,
+      "test_id": "B301",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "message": "Pickle and modules that wrap it can be unsafe when used to deserialize untrusted data, possible security issue.",
+      "alert_id": "alert-000017",
+      "status": "classified",
+      "label": 1,
+      "rationale": "The POST handler takes a client-controlled cookie, reconstructs its value through concatenation and slicing, and passes its base64-decoded contents to pickle.loads. A malicious pickle can execute code during deserialization.",
+      "evidence": [
+        {
+          "path": "testcode/BenchmarkTest00078.py",
+          "start_line": 34,
+          "end_line": 44
+        },
+        {
+          "path": "testcode/BenchmarkTest00078.py",
+          "start_line": 50,
+          "end_line": 53
+        }
+      ],
+      "remediation": {
+        "status": "accepted",
+        "checks": {
+          "applies": true,
+          "touches_flagged_line": true,
+          "clean_rescan": true
+        },
+        "diff": "--- a/testcode/BenchmarkTest00078.py\t2026-11-30 23:51:18.800000172 +0000\n+++ b/testcode/BenchmarkTest00078.py\t2026-11-30 23:51:18.800000172 +0000\n@@ -43,14 +43,14 @@\n \t\tstring9895 += 'snapes on a plane'\n \t\tbar = string9895[4:-17]\n \n-\t\timport pickle\n+\t\timport json\n \t\timport base64\n \t\timport helpers.utils\n \n \t\thelpers.utils.sharedstr = \"no pickles to be seen here\"\n \n \t\ttry:\n-\t\t\tunpickled = pickle.loads(base64.urlsafe_b64decode(bar))\n+\t\t\tunpickled = json.loads(base64.urlsafe_b64decode(bar))\n \t\texcept:\n \t\t\tRESPONSE += (\n \t\t\t\t'Unpickling failed!'\n",
+        "diff_encoding": "utf-8"
+      }
+    },
+    {
+      "path": "testcode/BenchmarkTest00099.py",
+      "line": 46,
+      "test_id": "B608",
+      "severity": "MEDIUM",
+      "confidence": "LOW",
+      "message": "Possible SQL injection vector through string-based query construction.",
+      "alert_id": "alert-000018",
+      "status": "classified",
+      "label": 1,
+      "rationale": "The form input is stored in the config and retrieved as bar, which is interpolated directly into SQL text and executed without parameter binding. An attacker can alter the query.",
+      "evidence": [
+        {
+          "path": "testcode/BenchmarkTest00099.py",
+          "start_line": 31,
+          "end_line": 33
+        },
+        {
+          "path": "testcode/BenchmarkTest00099.py",
+          "start_line": 37,
+          "end_line": 42
+        },
+        {
+          "path": "testcode/BenchmarkTest00099.py",
+          "start_line": 46,
+          "end_line": 49
+        }
+      ],
+      "remediation": {
+        "status": "accepted",
+        "checks": {
+          "applies": true,
+          "touches_flagged_line": true,
+          "clean_rescan": true
+        },
+        "diff": "--- a/testcode/BenchmarkTest00099.py\t2026-11-30 23:51:40.950000183 +0000\n+++ b/testcode/BenchmarkTest00099.py\t2026-11-30 23:51:40.950000183 +0000\n@@ -43,10 +43,10 @@\n \n \t\timport helpers.db_sqlite\n \n-\t\tsql = f'SELECT username from USERS where password = \\'{bar}\\''\n+\t\tsql = 'SELECT username from USERS where password = ?'\n \t\tcon = helpers.db_sqlite.get_connection()\n \t\tcur = con.cursor()\n-\t\tcur.execute(sql)\n+\t\tcur.execute(sql, (bar,))\n \t\tRESPONSE += (\n \t\t\thelpers.db_sqlite.results(cur, sql)\n \t\t)\n",
+        "diff_encoding": "utf-8"
+      }
+    }
+  ],
+  "discovery_complete": true,
+  "accounting_complete": true,
+  "model": {
+    "provider": "openai",
+    "name": "gpt-6.1-terra"
+  },
+  "terminal_status": "completed"
+}

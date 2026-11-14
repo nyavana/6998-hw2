@@ -9,6 +9,10 @@ import sys
 import tempfile
 
 
+class SourceSyntaxError(ValueError):
+    """Bandit could not parse the source it was asked to scan."""
+
+
 def scan_file(workspace: Path, path: str) -> list[dict]:
     """Run the pinned single-file rescan inside a private candidate workspace."""
     return scan_workspace(workspace, {"paths": [glob.escape(path)], "exclude": [],
@@ -42,7 +46,15 @@ def scan_workspace(workspace: Path, scan: dict) -> list[dict]:
     if result.returncode not in (0, 1):
         raise ValueError(f"Bandit failed with exit {result.returncode}")
     data = json.loads(result.stdout)
-    if not isinstance(data, dict) or data.get("errors") != [] or not isinstance(data.get("results"), list):
+    if not isinstance(data, dict) or not isinstance(data.get("results"), list):
+        raise ValueError("Bandit reported scan errors or invalid results")
+    errors = data.get("errors")
+    if errors != []:
+        if isinstance(errors, list) and all(
+            isinstance(error, dict) and error.get("reason") == "syntax error while parsing AST from file"
+            for error in errors
+        ):
+            raise SourceSyntaxError("Bandit reported scan errors: invalid Python syntax")
         raise ValueError("Bandit reported scan errors or invalid results")
     return normalize(data["results"], root)
 

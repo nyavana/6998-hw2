@@ -1,0 +1,82 @@
+{
+  "run_id": "db26849fa261414b9ceba00fc2729b90",
+  "target": {
+    "input": "/tmp/hw2-reviewed-host-gng4XRQk/snapshot-3212105/stage",
+    "commit": "f1291485808b66e20ddb6b01b10dc71b3df8c8ba"
+  },
+  "scan": {
+    "bandit_version": "1.9.4",
+    "min_severity": "MEDIUM",
+    "alert_count": 2
+  },
+  "budget": {
+    "max_tokens": 1000000,
+    "used_tokens": 120,
+    "exhausted": false
+  },
+  "alerts": [
+    {
+      "path": "testcode/BenchmarkTest00011.py",
+      "line": 2,
+      "test_id": "B108",
+      "severity": "MEDIUM",
+      "confidence": "MEDIUM",
+      "message": "Probable insecure usage of temp file/directory.",
+      "alert_id": "alert-000001",
+      "status": "classified",
+      "label": 0,
+      "rationale": "The string is used only for display.",
+      "evidence": [
+        {
+          "path": "testcode/BenchmarkTest00011.py",
+          "start_line": 2,
+          "end_line": 2
+        }
+      ],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    },
+    {
+      "path": "testcode/BenchmarkTest00012.py",
+      "line": 2,
+      "test_id": "B108",
+      "severity": "MEDIUM",
+      "confidence": "MEDIUM",
+      "message": "Probable insecure usage of temp file/directory.",
+      "alert_id": "alert-000002",
+      "status": "classified",
+      "label": 0,
+      "rationale": "The string is used only for display.",
+      "evidence": [
+        {
+          "path": "testcode/BenchmarkTest00012.py",
+          "start_line": 2,
+          "end_line": 2
+        }
+      ],
+      "remediation": {
+        "status": "skipped",
+        "diff": "",
+        "checks": {
+          "applies": null,
+          "touches_flagged_line": null,
+          "clean_rescan": null
+        }
+      }
+    }
+  ],
+  "discovery_complete": true,
+  "accounting_complete": true,
+  "model": {
+    "provider": "openai",
+    "name": "gpt-6.1-terra"
+  },
+  "terminal_status": "completed"
+}

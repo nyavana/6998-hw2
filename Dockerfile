@@ -33,9 +33,10 @@ ENV PATH="/app/agent/.venv/bin:${PATH}" \
     HOME="/sandbox"
 COPY configs/ /app/agent/configs/
 COPY hw2_server.py hw2_staging.py hw2_source.py hw2_scan.py hw2_patch.py hw2_host.py mcp.json /app/agent/
-COPY hw2-agent hw2_cli.py hw2_example.py hw2_runtime.py hw2_provider.py hw2_artifacts.py *.schema.json /app/agent/
+COPY hw2-agent hw2_cli.py hw2_case.py hw2_example.py hw2_runtime.py hw2_worker.py \
+     hw2_action_worker.py hw2_action_child.py hw2_provider.py hw2_artifacts.py *.schema.json /app/agent/
 COPY examples/codeact-display.zip examples/codeact-note.zip /app/agent/examples/
 COPY prompts/codeact.md /app/agent/prompts/codeact.md
-COPY scripts/run_first_codeact_finding.py /app/agent/scripts/run_first_codeact_finding.py
+COPY scripts/run_first_codeact_finding.py scripts/profile_codeact_worker.py /app/agent/scripts/
 USER 1000:1000
 WORKDIR /sandbox/work

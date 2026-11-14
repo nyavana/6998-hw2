@@ -1,4 +1,4 @@
-"""Fixed CLDK actions over one host-validated synthetic Python fixture."""
+"""Fixed CLDK actions over one host-selected Python source file."""
 
 import hashlib
 from io import BytesIO
@@ -36,13 +36,13 @@ def load_example(source, scan):
         return snapshot.comment.decode("ascii"), filename, snapshot.read(filename)
 
 
-class ExampleWorkspace:
+class ExampleWorkspace(CodeActSource):
     tools = [
         {"type": "function", "name": name, "description": description, "strict": True,
          "parameters": {"type": "object", "properties": {}, "required": [], "additionalProperties": False}}
         for name, description in (
-            ("inspect_excerpt", "Read numbered lines around the selected example finding and its enclosing callable signature."),
-            ("inspect_dependencies", "List CLDK data-dependence variables in the selected example's enclosing callable."),
+            ("inspect_excerpt", "Read numbered lines around the selected finding and its enclosing callable signature."),
+            ("inspect_dependencies", "List CLDK data-dependence variables in the selected finding's enclosing callable."),
         )
     ]
 
@@ -54,33 +54,26 @@ class ExampleWorkspace:
                        "required": ["old", "new"], "additionalProperties": False},
     }]
 
-    def __init__(self, case_dir, finding, source_text):
+    def __init__(self, case_dir, finding, source_text, *, pinned=None):
         self._finding = finding
-        self._path = finding["path"]
+        staged = source_text.encode("utf-8") if isinstance(source_text, str) else source_text
+        super().__init__(finding["path"], staged)
         relative = PurePosixPath(self._path)
         if relative.is_absolute() or ".." in relative.parts or relative.suffix != ".py":
             raise ValueError("expected a case-relative Python file")
         self._line = finding["line"]
-        self._pinned = source_text.encode("utf-8") if isinstance(source_text, str) else source_text
-        selected = read_source_lines(BytesIO(self._pinned), self._path, self._line, self._line)
+        self._pinned = staged if pinned is None else pinned
+        selected = read_source_lines(BytesIO(staged), self._path, self._line, self._line)
         if not selected["lines"] and not selected["truncated"]:
-            raise ValueError("flagged line is outside the example")
+            raise ValueError("flagged line is outside the selected file")
         self._project = case_dir / "source"
         self._project.mkdir()
         self._snapshot = self._project / relative
         self._snapshot.parent.mkdir(parents=True, exist_ok=True)
-        self._snapshot.write_bytes(self._pinned)
+        self._snapshot.write_bytes(staged)
         self._cache = case_dir / "cache"
         self._cache.mkdir()
         self._analysis = None
-        self._source = CodeActSource(self._path, self._pinned)
-
-    @property
-    def observed_line_count(self):
-        return self._source.observed_line_count
-
-    def evidence(self, spans):
-        return self._source.evidence(spans)
 
     def _locate(self):
         if self._analysis is None:
@@ -92,13 +85,13 @@ class ExampleWorkspace:
                                    backend=PyCodeAnalyzerConfig(cache_dir=self._cache))
             site = analysis.locate(self._path, self._line)
             if site.module.path != self._path:
-                raise ValueError("CLDK could not locate the example")
+                raise ValueError("CLDK could not locate the selected file")
             self._signature = site.callable.signature if site.callable else None
             self._analysis = analysis
 
     def _propose_edit(self, old, new):
         return verify_exact_edit(self._project.parent, self._path, self._finding,
-                                 self._snapshot.read_bytes(), self._pinned, old, new)
+                                 self._staged, self._pinned, old, new)
 
     def _submit_proposal(self, old, new):
         try:
@@ -110,7 +103,7 @@ class ExampleWorkspace:
     def _inspect_excerpt(self):
         self._locate()
         first = max(1, self._line - 8)
-        excerpt = self._source.read_lines(first, self._line + 8)
+        excerpt = self.read_lines(first, self._line + 8)
         result = {"lines": excerpt["lines"], "signature": self._signature}
         if excerpt["truncated"]:
             result["truncated"] = True
@@ -134,6 +127,29 @@ class ExampleWorkspace:
         return await dispatch_case_action(name, args, offered, handlers)
 
 
+class BoundedWorkspace(ExampleWorkspace):
+    read_tool = {
+        "type": "function", "name": "read_lines", "strict": True,
+        "description": "Read complete numbered lines from the selected file, up to 200 inclusive.",
+        "parameters": {"type": "object",
+                       "properties": {"start_line": {"type": "integer"}, "end_line": {"type": "integer"}},
+                       "required": ["start_line", "end_line"], "additionalProperties": False},
+    }
+    tools = [*ExampleWorkspace.tools, read_tool]
+    proposal_tools = [*ExampleWorkspace.proposal_tools, read_tool]
+
+    def _read(self, start_line, end_line):
+        try:
+            return {"ok": True, "result": self.read_lines(start_line, end_line)}
+        except ValueError as exc:
+            return {"ok": False, "error": str(exc)}
+
+    async def dispatch(self, name, args, offered):
+        if name == "read_lines":
+            return await dispatch_case_action(name, args, offered, {"read_lines": self._read})
+        return await super().dispatch(name, args, offered)
+
+
 async def run_example(source, output, config, config_text, example, provider):
     commit, path, source_text = example
     with TemporaryDirectory(prefix="hw2-example-") as temporary:
@@ -143,10 +159,13 @@ async def run_example(source, output, config, config_text, example, provider):
         selected.write_bytes(source_text.encode("utf-8") if isinstance(source_text, str) else source_text)
 
         def open_case(bindings, selected_finding, conversation):
+            if bounded:
+                return BoundedWorkspace(bindings["case_dir"], selected_finding, source_text)
             conversation.append({"role": "user", "content":
                 "For this fixed-action example use inspect_excerpt to read numbered lines and locate the callable. "
                 "Use inspect_dependencies to query its data flow as needed, then return the classification JSON."})
             return ExampleWorkspace(bindings["case_dir"], selected_finding, source_text)
 
-        target = {"input": str(source), "commit": commit, "exercise": "fixed_actions"}
+        bounded = config["agent"].get("mode") == "bounded_cldk"
+        target = {"input": str(source), "commit": commit, "exercise": "bounded_cldk" if bounded else "fixed_actions"}
         return await run_codeact(root, output, config, config_text, target, provider, open_case=open_case)

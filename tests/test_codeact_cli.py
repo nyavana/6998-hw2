@@ -371,3 +371,65 @@ def test_codeact_series_resets_evidence_and_carries_model_steps(tmp_path, monkey
     retry, = [e for e in events if e.get("decision") == "validation -> model"]
     assert retry["alert_id"] == findings[1]["alert_id"]
     assert report["budget"]["used_tokens"] == 100 and not list(tmp_path.glob("hw2-cldk-*"))
+
+
+@pytest.mark.parametrize("input_kind", ["zip", "staged-directory"])
+def test_bounded_cldk_classification_and_exact_edit(run_cli, tmp_path, monkeypatch, input_kind):
+    from hw2_staging import OWASP_COMMIT
+
+    config = ROOT / "configs/bounded-cldk.toml"
+    source = NOTE_ARCHIVE
+    with ZipFile(source) as fixture:
+        baseline = fixture.read(CASE)
+    staged = baseline
+    if input_kind == "staged-directory":
+        source = tmp_path / "workspace"
+        pinned = tmp_path / "pin"
+        staged = b"# staged fixture only\n" + baseline
+        for folder, content in ((pinned, baseline), (source, staged)):
+            (folder / CASE).parent.mkdir(parents=True)
+            (folder / CASE).write_bytes(content)
+            (folder / "helpers").mkdir()
+            (folder / "app.py").touch()
+        revision = tmp_path / "revision"
+        revision.write_text(OWASP_COMMIT)
+        monkeypatch.setattr("hw2_cli.CODEACT_WORKSPACE", source)
+        monkeypatch.setattr("hw2_cli.PACKAGED_TARGET", pinned)
+        monkeypatch.setattr("hw2_cli.TARGET_COMMIT_FILE", revision)
+
+    old = baseline.decode().splitlines(keepends=True)[1]
+    new = old.replace("/tmp/synthetic-demo-note", "example-note")
+    assert new != old
+    provider = Mock(side_effect=[
+        tool_call("python", "unknown", code="pass"),
+        tool_call("read_lines", "other-file", start_line=1, end_line=3, path="app.py"),
+        tool_call("read_lines", "read", start_line=1, end_line=3),
+        tool_call("inspect_dependencies", "deps"),
+        classification(1, "The note is written to a predictable path."),
+        tool_call("propose_edit", "edit", old=old, new=new),
+    ])
+    code, output = run_cli(provider, config=config, archive=source)
+    report, events = check_saved_run(output)
+    assert code == 0 and report["terminal_status"] == "completed"
+    assert (output / "config.toml").read_bytes() == config.read_bytes()
+    assert report["target"]["exercise"] == "bounded_cldk"
+    names = READ_TOOLS | {"read_lines"}
+    requests = [call.args[0] for call in provider.call_args_list]
+    assert all({tool["name"] for tool in request["tools"]} == names for request in requests[:-1])
+    assert {tool["name"] for tool in requests[-1]["tools"]} == names | {"propose_edit"}
+    results = {event["call_id"]: event for event in events if event["kind"] == "tool_result"}
+    for call_id in ("unknown", "other-file"):
+        assert results[call_id]["refused_by"] == "dispatcher" and not results[call_id]["ok"]
+    assert results["deps"]["ok"]
+    returned = results["read"]["result"]["lines"]
+    assert returned == [{"path": CASE, "line": i, "text": line}
+                        for i, line in enumerate(staged.decode().splitlines(keepends=True)[:3], 1)]
+    row, = report["alerts"]
+    assert row["label"] == 1 and row["evidence"] == [SPAN]
+    applies = input_kind == "zip"
+    assert row["remediation"]["checks"] == {
+        "applies": applies, "touches_flagged_line": True, "clean_rescan": True}
+    assert row["remediation"]["status"] == ("accepted" if applies else "rejected")
+    if input_kind == "staged-directory":
+        assert (pinned / CASE).read_bytes() == baseline
+        assert (source / CASE).read_bytes() == staged

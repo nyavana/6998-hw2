@@ -1,6 +1,8 @@
 """Stage approved source entries for the packaged target revisions."""
 
 import errno
+from hashlib import file_digest
+import os
 from pathlib import Path
 import shutil
 import stat
@@ -82,3 +84,48 @@ def stage_approved_files(source, workspace, entries):
                 raise
             _check_prepared(workspace, entries)
     return workspace
+
+
+def staged_source_manifest(root, baseline=None):
+    """Fingerprint the prepared tree. On recheck, never open newly added entries."""
+    manifest = {}
+    directory_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+
+    def visit(parent, name, path):
+        if baseline is not None and path not in baseline:
+            manifest[path] = "added"
+            return
+        try:
+            info = os.stat(name, dir_fd=parent, follow_symlinks=False)
+            if stat.S_ISDIR(info.st_mode):
+                manifest[path] = "directory"
+                if baseline is not None and baseline[path] != "directory":
+                    return
+                fd = os.open(name, directory_flags, dir_fd=parent)
+                try:
+                    for child in os.listdir(fd):
+                        visit(fd, child, child if path == "." else f"{path}/{child}")
+                finally:
+                    os.close(fd)
+            elif stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and path != ".":
+                if baseline is not None and (baseline[path] == "directory" or baseline[path][0] != info.st_size):
+                    manifest[path] = "replaced"
+                    return
+                fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
+                with os.fdopen(fd, "rb") as source:
+                    opened = os.fstat(fd)
+                    if stat.S_ISREG(opened.st_mode) and opened.st_nlink == 1:
+                        manifest[path] = (opened.st_size, file_digest(source, "sha256").digest())
+                    else:
+                        manifest[path] = "unsafe"
+            else:
+                manifest[path] = "unsafe"
+        except OSError:
+            if baseline is None:
+                raise
+            manifest[path] = "unreadable"
+        if baseline is None and manifest[path] == "unsafe":
+            raise ValueError(f"unexpected entry in prepared source: {path}")
+
+    visit(None, root, ".")
+    return manifest
